@@ -1,0 +1,1878 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>VendaLog · vendas e cota das lojas</title>
+<meta name="description" content="VendaLog: cada loja lança a venda do dia e a gerência acompanha a cota de todas em tempo real.">
+<meta name="theme-color" content="#0F5C3A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VendaLog">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>try{var t=localStorage.getItem('vl_tema'),f=localStorage.getItem('vl_letra');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;if(f==='grande')document.documentElement.dataset.letra='grande';}catch(e){}</script>
+<script src="firebase-config.js"></script>
+<script src="placar-db.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+<style>
+/* VendaLog · o placar de vendas das lojas
+   Ideia: o placar do estádio. Verde do campo como cor principal, números largos e firmes (Archivo),
+   amarelo "lance" só no progresso da cota e na meta batida. */
+:root{
+  --bg:#F2F5F0; --surface:#FFFFFF; --raised:#F6F8F4; --line:#DFE6DC; --rule:#E5EBE2; --control:#6F8576;
+  --ink:#14211A; --muted:#4B5C51; --faint:#5A6B60;
+  --brand:#0F5C3A; --brand-press:#0B472D; --brand-soft:#E1EFE6; --brand-ink:#0B472D; --on-brand:#FFFFFF; --mid:#0F5C3A;
+  --ok:#1E7A4A; --ok-soft:#DFF3E6;
+  --warn:#B3501A; --warn-soft:#FFF4E8; --warn-line:#F2B482; --warn-ink:#93400F; --warn-solid:#93400F; --on-warn-solid:#FFFFFF;
+  --track:#DCE5D8; --pace:#14211A; --scrim:rgba(8,20,13,.55);
+  --header:#0F5C3A; --header-ink:#FFFFFF; --header-muted:#CFE5D8; --header-chip:rgba(0,30,15,.28);
+  --feature:#0B3F28; --lance:#F2C230; --card-border:transparent; --radius:18px;
+  --shadow-sm:0 1px 2px rgba(20,33,26,.05),0 4px 14px rgba(20,33,26,.06);
+  --shadow-md:0 2px 4px rgba(20,33,26,.06),0 14px 32px rgba(20,33,26,.12);
+  --font:'Archivo',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --ease-out:cubic-bezier(0.23,1,0.32,1); --ease-drawer:cubic-bezier(0.32,0.72,0,1);
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+    --bg:#0C1410; --surface:#141F19; --raised:#1A2720; --line:#26362D; --rule:#203029; --control:#5F7A69;
+    --ink:#E7F0EA; --muted:#A3B8AA; --faint:#92A899;
+    --brand:#5FC28E; --brand-press:#7ED3A6; --brand-soft:#173325; --brand-ink:#B9E6CC; --on-brand:#06140C; --mid:#5FC28E;
+    --ok:#7FD3A3; --ok-soft:#14291D;
+    --warn:#F5A35C; --warn-soft:#2A1E12; --warn-line:#6B4423; --warn-ink:#F8C08A; --warn-solid:#F5A35C; --on-warn-solid:#1A0F05;
+    --track:#26362D; --pace:#E7F0EA; --scrim:rgba(0,0,0,.65);
+    --header:#0B3F28; --feature:#0A3322; --lance:#F2C230; --card-border:#203029; --shadow-sm:none; --shadow-md:0 14px 32px rgba(0,0,0,.4);
+    color-scheme:dark;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0C1410; --surface:#141F19; --raised:#1A2720; --line:#26362D; --rule:#203029; --control:#5F7A69;
+    --ink:#E7F0EA; --muted:#A3B8AA; --faint:#92A899;
+    --brand:#5FC28E; --brand-press:#7ED3A6; --brand-soft:#173325; --brand-ink:#B9E6CC; --on-brand:#06140C; --mid:#5FC28E;
+    --ok:#7FD3A3; --ok-soft:#14291D;
+    --warn:#F5A35C; --warn-soft:#2A1E12; --warn-line:#6B4423; --warn-ink:#F8C08A; --warn-solid:#F5A35C; --on-warn-solid:#1A0F05;
+    --track:#26362D; --pace:#E7F0EA; --scrim:rgba(0,0,0,.65);
+    --header:#0B3F28; --feature:#0A3322; --lance:#F2C230; --card-border:#203029; --shadow-sm:none; --shadow-md:0 14px 32px rgba(0,0,0,.4);
+    color-scheme:dark;
+  }
+}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+img{max-width:100%}
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.4;letter-spacing:-.005em;font-variant-numeric:tabular-nums;overscroll-behavior:none}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--header)}
+button,input,select,textarea{font:inherit;color:inherit}
+button,a,summary,select,[role="button"],.tab,.chip,.tt{touch-action:manipulation}
+button,summary,.tab,.chip,.lbl,.tt{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{cursor:pointer}
+::selection{background:var(--brand-soft);color:var(--ink)}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+input,select{caret-color:var(--brand);accent-color:var(--brand)}
+#view{--w:520px}
+#view.wide{--w:1120px}
+#view>.carregando{max-width:var(--w);margin:40px 16px}
+@media (min-width:560px){#view>.carregando{margin:40px auto}}
+.muted{color:var(--muted)}
+.num{font-variant-numeric:tabular-nums}
+.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- faixa azul do topo ---------- */
+.band{background:var(--header);color:var(--header-ink);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 70px}
+.band-in{max-width:var(--w);margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.band h1{margin:0;font-size:25px;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+.band h1.inline{font-size:22px}
+.band .sub{font-size:13px;line-height:1.45;color:var(--header-muted)}
+.band .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand h1{min-width:0;overflow-wrap:anywhere}
+.bmark{width:38px;height:38px;border-radius:50%;flex:none;display:block;box-shadow:0 0 0 3px rgba(255,255,255,.18)}
+.logo-full{width:118px;height:118px;align-self:center;display:block}
+.linkbtn{background:rgba(255,255,255,.14);border:none;color:var(--header-ink);border-radius:14px;min-height:44px;min-width:44px;padding:0 12px;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform 120ms var(--ease-out),background-color 160ms ease}
+.linkbtn:active{transform:scale(.97)}
+.linkbtn:disabled{opacity:.4;cursor:default;transform:none}
+.linkbtn.round{border-radius:50%;padding:0;width:44px;height:44px}
+/* entrada */
+.band.welcome{padding-block:18px 30px;border-radius:0 0 32px 32px}
+.band.welcome + main .main-in{margin-top:20px}
+.band.welcome .band-in{align-items:flex-start;text-align:left}
+.band.welcome h1{font-size:30px;letter-spacing:-.03em;line-height:1.1}
+.band.welcome .logo-full{width:76px;height:76px;align-self:flex-start}
+.band.home{padding-block:16px 36px}
+.band.home .row{width:100%;align-items:flex-start}
+.band.home .hello{margin-top:18px;font-size:15px;font-weight:700;color:var(--header-muted)}
+.band.flow h1{margin-top:14px;font-size:28px}
+.band.flow .row{width:100%}
+.band.flow .bmark{margin-left:auto}
+/* mês (gerência) */
+.mesnav{display:flex;align-items:center;gap:10px;align-self:flex-start}
+.mesnav button{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:14px;border:0;background:rgba(255,255,255,.14);color:var(--header-ink);transition:transform 120ms var(--ease-out),opacity 160ms ease}
+.mesnav button:active{transform:scale(.94)}
+.mesnav button:disabled{opacity:.35;cursor:default;transform:none}
+.mesnav b{min-width:150px;text-align:center;font-size:17px;font-weight:800;white-space:nowrap}
+.mesnav b::first-letter{text-transform:uppercase}
+.toptabs{display:none}
+
+/* ---------- conteúdo ---------- */
+main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 40px}
+#view.wide main{padding-bottom:140px}
+.main-in{max-width:var(--w);margin:-52px auto 0;display:flex;flex-direction:column;gap:14px}
+h2.sect{font-size:15px;color:var(--muted);font-weight:700;margin:4px 4px -2px}
+.lbl{display:block;font-weight:600;font-size:13px;color:var(--muted);margin-bottom:6px}
+.sec-t{font-weight:700;font-size:18px;letter-spacing:-.01em;line-height:1.25;margin:0 0 14px;display:flex;align-items:baseline;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;text-wrap:balance}
+.sec-t small{font-weight:600;font-size:13px;color:var(--muted);letter-spacing:0}
+.nota{margin:10px 0 0;font-size:13px;color:var(--muted)}
+.foot{color:var(--muted);font-size:13px;text-align:center;margin:0}
+
+/* cartões */
+.card{background:var(--surface);border:1px solid var(--card-border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow-sm)}
+.carregando{text-align:center;color:var(--muted);font-weight:600;padding:40px 18px}
+
+/* cartão de destaque: o placar (verde-escuro do campo, números largos, progresso em amarelo) */
+.feature{--ink:#fff;--muted:rgba(255,255,255,.72);--ok:#86E0B8;--ok-soft:rgba(134,224,184,.16);--warn:#FFB677;--mid:#CFE2EC;--track:rgba(255,255,255,.18);--pace:#fff;--line:rgba(255,255,255,.16);--rule:rgba(255,255,255,.16);--raised:rgba(255,255,255,.1);--brand:#CFE2EC;--brand-soft:rgba(255,255,255,.14);--brand-ink:#fff;--warn-soft:rgba(255,182,119,.16);--warn-line:rgba(255,182,119,.5);--warn-ink:#FFD2AA;
+  background:var(--feature)!important;color:#fff;border-color:transparent!important;box-shadow:var(--shadow-md);position:relative;overflow:hidden}
+.feature::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 36px,transparent 36px 72px);pointer-events:none}
+.feature>*{position:relative;z-index:1}
+.feature .lbl{color:rgba(255,255,255,.78)}
+.feature .regua{height:12px}
+.feature .regua .fill{background:var(--lance)}
+.feature .regua .fill.ok{background:var(--ok)}
+.feature .regua .fill.warn{background:var(--lance)}
+.feature .regua .fill.bad{background:var(--warn)}
+
+/* botões */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:1px solid transparent;border-radius:14px;padding:0 18px;
+  font-weight:700;font-size:16px;letter-spacing:-.01em;background:var(--brand);color:var(--on-brand);text-decoration:none;box-shadow:0 6px 16px rgba(63,104,126,.28);
+  transition:transform 120ms var(--ease-out),background-color 160ms ease,border-color 160ms ease,opacity 160ms ease}
+.btn:active{transform:scale(.97);background:var(--brand-press)}
+.btn.sec{background:var(--raised);color:var(--brand-ink);border-color:var(--line);box-shadow:none}
+.btn.sec:active{background:var(--track)}
+.btn.ghost{background:transparent;color:var(--brand-ink);border-color:transparent;box-shadow:none}
+.btn.ghost:active{background:var(--raised)}
+.btn.dng{background:var(--warn-solid);color:var(--on-warn-solid);box-shadow:none}
+.btn.sm{min-height:44px;padding:0 14px;font-size:14px}
+.btn.icone{padding:0;width:44px}
+.btn.grande{min-height:58px;border-radius:18px;font-size:17px}
+.btn .i{width:20px;height:20px}
+.btn:disabled{opacity:.5;cursor:default;transform:none;box-shadow:none}
+@media (hover:hover) and (pointer:fine){
+  .btn:hover{filter:brightness(1.06)}
+  .btn.sec:hover{border-color:var(--control);filter:none}
+  .btn.ghost:hover{background:var(--raised);filter:none}
+  .lnk:hover{text-decoration-thickness:2px}
+  .dl-linha:hover,tr.click:hover td{background:var(--raised)}
+  .lchoice:hover{background:var(--raised)}
+  .role-tile:hover{border-color:var(--brand)}
+  .linkbtn:hover,.mesnav button:hover{background:rgba(255,255,255,.22)}
+}
+.lnk{border:0;background:none;padding:0;color:var(--brand-ink);font-weight:700;text-decoration:underline;text-underline-offset:3px;font-size:inherit}
+.foot .lnk,.linha-acao .lnk,.feito-linha .lnk{display:inline-flex;align-items:center;min-height:44px;padding:0 4px}
+.dng-lnk{color:var(--warn-ink)}
+.acoes{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+
+/* campos (17px: o iPhone não dá zoom) */
+.inp{width:100%;min-height:52px;border:1.5px solid var(--control);border-radius:14px;background:var(--surface);padding:10px 14px;font-size:17px;font-weight:700;color:var(--ink)}
+.inp::placeholder{color:var(--muted);font-weight:500;opacity:1}
+.inp:focus{border-color:var(--brand);outline:3px solid var(--brand);outline-offset:1px}
+select.inp{appearance:none;-webkit-appearance:none;padding-right:42px;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237D8F9A' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 14px center;background-size:18px}
+.money{display:flex;align-items:center;gap:10px;min-height:56px;border:1.5px solid var(--control);border-radius:18px;background:var(--surface);padding:0 18px}
+.money:focus-within{outline:3px solid var(--brand);outline-offset:0}
+.money.err{border-color:var(--warn)}
+.money span{font-weight:700;color:var(--muted);font-size:18px}
+.money input{flex:1;min-width:0;border:0;background:transparent;outline:0;font-weight:800;font-size:24px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.money.grande{min-height:64px;background:var(--raised);border-color:transparent}
+.money.grande:focus-within{background:var(--surface)}
+.money.grande span{font-size:20px}
+.money.grande input{font-size:30px}
+.cotas-edit .money{min-height:52px}
+.chk{display:flex;gap:12px;align-items:center;font-weight:600;min-height:44px}
+.chk input{width:24px;height:24px;margin:0}
+.form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:12px;align-items:end}
+
+/* avisos */
+.ok-msg,.aviso,.erro{display:block;position:relative;margin:12px 0 0;padding:12px 14px 12px 44px;border-radius:16px;font-size:14px;font-weight:700;line-height:1.4}
+.ok-msg::before,.aviso::before,.erro::before{content:"";position:absolute;left:14px;top:13px;width:20px;height:20px;background:currentColor;
+  -webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat}
+.ok-msg{background:var(--ok-soft);color:var(--ok);--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
+.aviso,.erro{background:var(--warn-soft);color:var(--warn-ink);border:1px solid var(--warn-line);--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v6M12 16.5v.5'/%3E%3C/svg%3E")}
+#view .main-in > .aviso,#view .main-in > .ok-msg{margin:0}
+.aviso .lnk,.ok-msg .lnk{color:inherit}
+
+/* selos de situação: no ritmo (verde), perto (azul da marca), longe (laranja) */
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:700;white-space:nowrap;flex:none;max-width:100%}
+.chip .i{width:14px;height:14px;stroke-width:2.4}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}
+.chip.warn{background:var(--brand-soft);color:var(--brand-ink)}
+.chip.bad{background:var(--warn-soft);color:var(--warn-ink);border:1px solid var(--warn-line)}
+.chip.neu{background:var(--raised);color:var(--muted);border:1px solid var(--line)}
+.pos{color:var(--ok);font-weight:700} .neg{color:var(--warn-ink);font-weight:700}
+
+/* tela de entrada */
+.ico{width:48px;height:48px;border-radius:16px;background:var(--brand-soft);color:var(--brand-ink);display:flex;align-items:center;justify-content:center;flex:none}
+.stack{display:flex;flex-direction:column;gap:3px;min-width:0}
+.small{font-size:12px;color:var(--muted)}
+.role-main{display:flex;align-items:center;gap:16px;width:100%;text-align:left;min-height:104px;padding:20px;border-radius:24px;border:0;cursor:pointer;box-shadow:var(--shadow-md);transition:transform 120ms var(--ease-out);font:inherit}
+.role-main .ico{width:56px;height:56px;border-radius:18px;background:rgba(255,255,255,.14);color:#fff}
+.role-main .ico .i{width:26px;height:26px}
+.role-main .t{font-size:20px;font-weight:800;letter-spacing:-.02em;color:#fff}
+.role-main .small{color:rgba(255,255,255,.78);font-size:14px}
+.role-main .go{margin-left:auto;width:40px;height:40px;border-radius:50%;background:#fff;color:var(--feature);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.roles2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.roles2>:only-child{grid-column:1/-1}
+.role-tile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:18px;min-height:150px;border-radius:24px;border:1px solid var(--card-border);background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm);cursor:pointer;transition:transform 120ms var(--ease-out);font:inherit}
+.role-tile .ico{margin-bottom:auto}
+.role-tile .t{font-size:16px;font-weight:800;letter-spacing:-.01em}
+.role-main:active,.role-tile:active,.lchoice:active{transform:scale(.98)}
+.lgroup{padding:0;overflow:hidden;box-shadow:var(--shadow-md)}
+.lchoice{display:flex;align-items:center;gap:14px;width:100%;min-height:76px;padding:12px 18px;background:none;border:0;border-top:1px solid var(--line);text-align:left;color:var(--ink);cursor:pointer;font:inherit;transition:transform 120ms var(--ease-out),background-color 160ms ease}
+.lchoice:first-child{border-top:0}
+.lchoice > .i{color:var(--muted);margin-left:auto}
+.lchoice .t{font-size:17px;font-weight:800}
+.lchoice .ico{width:44px;height:44px;border-radius:14px}
+.pinbox{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.pinbox>p{margin:0;color:var(--muted);text-align:center}
+.lockico{width:56px;height:56px;border-radius:50%;background:var(--brand-soft);color:var(--brand-ink);display:flex;align-items:center;justify-content:center;align-self:center}
+.lockico .i{width:26px;height:26px}
+.lock{display:flex;flex-direction:column;gap:12px}
+.lock h2{font-size:22px;font-weight:800;line-height:1.2;margin:0;letter-spacing:-.02em;text-wrap:balance}
+.lock p{margin:0;color:var(--muted)}
+.inp.pin{font-size:28px;letter-spacing:.5em;text-align:center;font-weight:800;min-height:64px;padding-left:calc(14px + .5em)}
+.inp.pin::placeholder{font-size:16px;letter-spacing:0}
+
+/* loja: dia e passos */
+.loja-acao{display:flex;flex-direction:column;gap:16px}
+.dia-hdr{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.dia-hdr .lbl{margin:0}
+.dia-t{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.15;display:block;font-variant-numeric:tabular-nums}
+.dia-inp{flex:1 1 100%}
+input[type="date"].inp{display:block;width:100%;-webkit-appearance:none;appearance:none;text-align:left;font-size:17px;line-height:34px}
+input[type="date"].inp::-webkit-date-and-time-value{text-align:left;margin:0}
+input[type="date"].inp::-webkit-calendar-picker-indicator{opacity:.7;cursor:pointer}
+.passos{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.passos li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:var(--raised);border:1px solid transparent;color:var(--muted);font-weight:700;font-size:14px;line-height:1.2;transition:background-color 200ms ease,color 200ms ease,border-color 200ms ease}
+.passos li > span{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--surface);box-shadow:0 1px 2px rgba(20,35,44,.1);font-weight:800}
+.passos li > span .i{width:16px;height:16px;stroke-width:2.6}
+.passos li.atual{background:var(--brand-soft);color:var(--brand-ink);border-color:var(--brand)}
+.passos li.atual > span{background:var(--brand);color:var(--on-brand);box-shadow:0 3px 8px rgba(63,104,126,.3)}
+.passos li.feito{background:var(--ok-soft);color:var(--ok)}
+.passos li.feito > span{background:var(--ok);color:var(--surface)}
+.passos li.bloq{opacity:.6}
+.passo{display:flex;flex-direction:column;gap:10px}
+.passo .lbl{margin:2px 0 0}
+.nums{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.inp.num{font-size:24px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+.feito-linha{margin:0;display:flex;justify-content:space-between;align-items:center;gap:4px 10px;flex-wrap:wrap;background:var(--ok-soft);color:var(--ok);border-radius:16px;padding:6px 10px 6px 14px;font-weight:700}
+.feito-linha > span{display:inline-flex;align-items:center;gap:8px}
+.feito-linha b{color:var(--ink)}
+.fechado{display:flex;flex-direction:column;gap:14px}
+.ok-titulo{margin:0;display:flex;align-items:center;gap:8px;font-size:20px;font-weight:800;letter-spacing:-.01em;color:var(--ok)}
+.ok-titulo .i{width:24px;height:24px;stroke-width:2.4}
+
+/* números */
+.kpis,.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 20px}
+.kpi,.facts > div{display:flex;flex-direction:column;gap:2px;padding:12px 0;border-top:1px solid var(--rule);min-width:0}
+.kpi .lbl,.facts span{margin:0;font-size:13px;font-weight:600;color:var(--muted)}
+.kpi b,.facts b{font-size:20px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.25;overflow-wrap:anywhere}
+.kpi small{color:var(--muted);font-weight:600;font-size:13px}
+.kpi small.pos{color:var(--ok)} .kpi small.neg{color:var(--warn-ink)}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tile{display:flex;flex-direction:column;gap:6px;padding:18px;min-width:0;background:var(--surface);border:1px solid var(--card-border);border-radius:20px;box-shadow:var(--shadow-sm)}
+.tile .lbl{margin:0}
+.tile .chip,.kpi .chip{align-self:flex-start}
+.tile .v{font-weight:800;font-size:24px;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tile .s{font-size:13px;color:var(--muted)}
+.tile.feature{border-radius:var(--radius)}
+.tile.feature .v{font-size:32px}
+.tile.falta .v{color:var(--brand-ink)}
+.mes-l{display:flex;justify-content:space-between;align-items:flex-end;gap:4px 12px;flex-wrap:wrap}
+.mes-l .lbl{margin:0 0 2px}
+.mes-l .big{font-weight:800;font-size:32px;letter-spacing:-.035em;line-height:1.1;font-variant-numeric:tabular-nums}
+.mes-l .of{color:var(--muted);font-weight:600;white-space:nowrap}
+.regua{position:relative;height:12px;background:var(--track);border-radius:999px;margin:18px 0 30px}
+.regua.semmarca{margin-bottom:16px}
+.regua .fill{position:absolute;inset:0 auto 0 0;border-radius:999px;background:var(--brand);max-width:100%;transition:width 500ms var(--ease-out)}
+.regua .fill.ok{background:var(--ok)} .regua .fill.warn{background:var(--mid)} .regua .fill.bad{background:var(--warn)}
+.regua .mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--pace);border-radius:1px;box-shadow:none;border-radius:1px}
+.regua .mark b{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);font-size:12px;font-weight:700;white-space:nowrap;color:var(--muted)}
+.regua .mark.end b{left:auto;right:0;transform:none}
+.regua .mark.start b{left:0;transform:none}
+
+/* gerência */
+.sel-loja{padding:14px 16px}
+.selwrap{position:relative;display:flex;align-items:center}
+.selwrap .ico{position:absolute;left:8px;width:36px;height:36px;border-radius:12px;pointer-events:none}
+.selwrap select.inp{min-height:56px;padding:0 44px 0 56px;font-size:18px;font-weight:800;border-radius:16px;background-color:var(--raised);background-position:right 14px center}
+.passado{background:var(--brand-soft);color:var(--brand-ink);border-radius:20px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.passado b{display:block;font-size:16px}
+.passado span{color:var(--ink);font-size:14px}
+.dia-lista{display:flex;flex-direction:column}
+.dl-cab,.dl-linha,.dl-total{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 150px;gap:10px;align-items:center}
+.dl-cab{font-size:12px;font-weight:700;color:var(--muted);padding:0 4px 8px;border-bottom:1px solid var(--line)}
+.dl-cab span:nth-child(n+2){text-align:right}
+.dl-linha{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--rule);padding:12px 4px;min-height:56px;color:var(--ink);font-size:15px;transition:background-color 160ms ease}
+.dl-linha:active{background:var(--raised)}
+.dl-nome{font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dl-v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dl-v small{display:none}
+.dl-st{text-align:right}
+.dl-total{padding:12px 4px 0;font-weight:800;border-top:1px solid var(--control);margin-top:-1px}
+
+/* tabelas: a primeira coluna fica parada ao arrastar */
+.tbl-wrap{overflow-x:auto;margin:0 -18px;padding:0 18px;overscroll-behavior-x:contain;scrollbar-color:var(--control) transparent}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th{font-size:12px;font-weight:700;color:var(--muted);text-align:right;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:12px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;z-index:1;background:var(--surface);box-shadow:inset -1px 0 0 var(--rule)}
+tr.click{cursor:pointer}
+tr.click:active td{background:var(--raised)}
+td.loja{font-weight:800}
+tfoot td{font-weight:800;border-bottom:0;border-top:1px solid var(--control)}
+.vazio{color:var(--muted);text-align:center;padding:18px}
+
+/* lançamentos recolhidos e edição escondida */
+details.lanc summary{cursor:pointer;font-weight:700;font-size:18px;letter-spacing:-.01em;display:flex;justify-content:space-between;align-items:center;gap:4px 10px;flex-wrap:wrap;list-style:none;min-height:44px}
+details.lanc summary::-webkit-details-marker{display:none}
+details.lanc summary::after{content:"";width:12px;height:12px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-3px);transition:transform 200ms var(--ease-out);margin-left:auto}
+details.lanc[open] summary::after{transform:rotate(-135deg) translateY(-3px)}
+details.lanc summary small{font-weight:600;color:var(--muted);font-size:13px;flex-basis:100%;order:3}
+details.lanc[open] summary{margin-bottom:12px}
+details.editar{margin-top:4px}
+details.editar > summary{cursor:pointer;list-style:none;color:var(--muted);font-weight:700;font-size:14px;display:flex;justify-content:center;align-items:center;gap:8px;min-height:48px}
+details.editar > summary::-webkit-details-marker{display:none}
+details.editar > summary .i{width:18px;height:18px}
+details.editar[open] > summary{margin-bottom:10px}
+
+/* resumo do dia de uma loja */
+.status-dia{display:flex;gap:12px;align-items:center;border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.status-dia .ic{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center}
+.status-dia .ic .i{width:20px;height:20px;stroke-width:2.4}
+.status-dia b{display:block;font-size:16px;line-height:1.25}
+.status-dia span:not(.ic){font-size:14px}
+.status-dia.bad,.status-dia.warn{background:var(--warn-soft);color:var(--warn-ink);border:1px solid var(--warn-line)}
+.status-dia.bad .ic,.status-dia.warn .ic{background:var(--warn-solid);color:var(--on-warn-solid)}
+.status-dia.ok{background:var(--ok-soft);color:var(--ok)} .status-dia.ok .ic{background:var(--ok);color:var(--surface)}
+
+/* lojas, cotas e acesso */
+.cotas-edit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 14px}
+.cotas-edit .money input{font-size:20px}
+.linha-acao{display:flex;gap:4px 28px;flex-wrap:wrap;grid-column:1/-1;margin:-2px 0 10px;padding-bottom:10px;border-bottom:1px solid var(--rule)}
+.lr-inativa{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.links{display:flex;flex-direction:column;gap:14px}
+.linkrow{display:flex;flex-direction:column;gap:10px;padding-bottom:14px;border-bottom:1px solid var(--rule)}
+.linkrow:last-child{border-bottom:0;padding-bottom:0}
+.linkrow .inp{min-height:48px;font-size:16px;font-weight:600}
+.pinrow{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.pin-atual{color:var(--muted);font-weight:600}
+.pin-atual b{color:var(--ink);font-size:20px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.pin-edit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.pin-edit .inp{letter-spacing:.2em}
+.sel-all{-webkit-user-select:all;user-select:all;overflow-wrap:anywhere}
+
+/* banner de instalar */
+.instalar{background:var(--brand-soft);color:var(--ink);border-radius:20px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.instalar b{font-size:17px;font-weight:800;color:var(--brand-ink)}
+.instalar p{margin:0;color:var(--muted)}
+.instalar ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:4px;font-weight:600}
+.instalar .lnk{align-self:flex-start;display:inline-flex;align-items:center;min-height:44px}
+
+/* abas flutuantes (celular) */
+nav.tabs{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:20;padding:6px;border:1px solid var(--card-border);border-radius:24px;box-shadow:0 10px 30px rgba(20,35,44,.16);
+  background:color-mix(in srgb,var(--surface) 94%,transparent);-webkit-backdrop-filter:saturate(1.4) blur(14px);backdrop-filter:saturate(1.4) blur(14px)}
+.tabs-in{max-width:var(--w);margin:0 auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+.tab{min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:none;border:0;border-radius:18px;color:var(--muted);font-size:12px;font-weight:700;padding:0 6px;
+  transition:transform 120ms var(--ease-out),background-color 160ms ease,color 160ms ease}
+.tab .i{width:22px;height:22px}
+.tab:active{transform:scale(.94)}
+.tab[aria-selected="true"]{background:var(--brand-soft);color:var(--brand-ink)}
+
+/* janelas de confirmação: sobem de baixo */
+.ovl{position:fixed;inset:0;z-index:60;background:var(--scrim);display:flex;align-items:flex-end;justify-content:center;
+  padding:max(12px,env(safe-area-inset-top,0px)) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);overscroll-behavior:contain;animation:ovl-in 200ms ease-out both}
+.dlg{background:var(--surface);color:var(--ink);border-radius:28px 28px 0 0;max-width:540px;width:100%;padding:26px 20px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px;max-height:92vh;max-height:92dvh;overflow:auto;
+  overscroll-behavior:contain;animation:dlg-in 280ms var(--ease-drawer) both}
+@media (min-width:640px){.ovl{align-items:center;padding:16px}.dlg{border-radius:28px;padding-bottom:26px}}
+@keyframes ovl-in{from{opacity:0}}
+@keyframes dlg-in{from{opacity:0;transform:translateY(24px)}}
+.dlg h3{font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.25;margin:0;text-wrap:balance}
+.dlg p{margin:0}
+.dlg .btn{width:100%}
+.troca{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;background:var(--raised);border-radius:16px;padding:12px}
+.troca div{display:flex;flex-direction:column;min-width:0}
+.troca small{font-weight:600;color:var(--muted);font-size:13px}
+.troca b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.troca .seta{color:var(--muted);display:grid}
+.alerta{background:var(--warn-soft);color:var(--warn-ink);border:1px solid var(--warn-line);border-radius:16px;padding:12px;font-weight:700;font-size:14px}
+
+/* aviso rápido */
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);background:var(--ink);color:var(--bg);
+  padding:12px 18px;border-radius:16px;font-weight:700;font-size:14px;line-height:1.4;opacity:0;pointer-events:none;z-index:70;width:max-content;max-width:min(440px,calc(100% - 32px));text-align:center;
+  transition:opacity 200ms ease,transform 260ms var(--ease-out)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+body:has(nav.tabs) #toast{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+
+/* gerência no computador: abas no topo da faixa */
+@media (min-width:960px){
+  #view.wide nav.tabs{display:none}
+  #view.wide main{padding-bottom:48px}
+  #view.wide .toptabs{display:flex;gap:4px;margin-top:6px}
+  .toptabs .tt{min-height:44px;padding:0 16px;border-radius:14px;border:0;background:transparent;color:var(--header-muted);font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+  .toptabs .tt[aria-current="page"]{background:var(--header-chip);color:var(--header-ink)}
+  body:has(nav.tabs) #toast{bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+}
+
+/* telas largas e celular */
+@media (max-width:720px){
+  .tbl-wrap{margin:0 -18px;padding:0 18px}
+  .form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .form .btn{grid-column:1/-1}
+  .form .f-valor{grid-column:1/-1;order:-1}
+  .form > div:first-child{grid-column:1/-1}
+  .tiles{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+  .tile.feature{grid-column:1/-1}
+  .tile .v{font-size:20px}
+  .tile.feature .v{font-size:30px}
+  .troca{grid-template-columns:minmax(0,1fr)}
+  .troca .seta{transform:rotate(90deg);width:max-content}
+  .cotas-edit{grid-template-columns:minmax(0,1fr)}
+  .dia-t{font-size:24px}
+  .dl-cab{display:none}
+  .dl-linha,.dl-total{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"nome st" "p f";gap:4px 12px}
+  .dl-st{justify-self:end}
+  .dl-nome{grid-area:nome}
+  .dl-st{grid-area:st}
+  .dl-v{text-align:left;font-size:14px;color:var(--muted)}
+  .dl-v:nth-of-type(2){grid-area:p} .dl-v:nth-of-type(3){grid-area:f;text-align:right}
+  .dl-v small{display:block;font-size:12px;line-height:1.2}
+  .dl-v b{color:var(--ink)}
+  .dl-total{grid-template-areas:"nome nome" "p f"}
+}
+@media (max-width:420px){.mes-l .big{font-size:28px}.kpi b,.facts b{font-size:18px}.band.welcome h1{font-size:27px}}
+@media (prefers-reduced-motion:reduce){
+  .ovl,.dlg{animation:fade 160ms ease-out both}
+  @keyframes fade{from{opacity:0}}
+  .btn:active,.tab:active,.mesnav button:active,.linkbtn:active,.role-main:active,.role-tile:active,.lchoice:active{transform:none}
+  #toast{transition:opacity 200ms ease;transform:translate(-50%,0)}
+  .regua .fill,details.lanc summary::after{transition:none}
+}
+/* vendedores */
+.vend-cab{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.vend-cab b{font-size:17px}
+.vend-lista{display:flex;flex-direction:column;gap:8px}
+.vend-linha{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n c" "v v";gap:2px 10px;align-items:center;text-align:left;
+  min-height:60px;padding:10px 14px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);transition:transform 140ms var(--ease-out),background-color 160ms ease}
+.vend-linha:active{transform:scale(.98)}
+.vend-linha .vend-nome{grid-area:n;font-weight:700;font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vend-linha .chip{grid-area:c}
+.vend-linha .vend-v{grid-area:v;display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.vend-linha .vend-v b{color:var(--ink);font-size:16px}
+.vend-nome small{font-weight:500;color:var(--muted)}
+.vend-conv{white-space:nowrap;display:inline-flex;align-items:baseline;gap:4px;padding:2px 8px;border-radius:999px;background:var(--brand-soft,var(--track));color:var(--brand-ink,var(--ink));font-size:12px;font-weight:600}
+.vend-conv b{font-size:13px;color:inherit}
+.vend-total .vend-conv{align-self:flex-end;margin-top:4px;font-size:13px}
+.vend-total .vend-conv b{font-size:15px}
+.vend-form{display:flex;flex-direction:column;gap:10px;padding:14px;border:1.5px solid var(--brand,var(--line));border-radius:16px;background:var(--surface)}
+.vend-form .vend-nome{font-size:17px}
+.vend-form .acoes{margin-top:2px}
+.vend-total{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px 2px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.vend-total span{display:flex;flex-direction:column}
+.vend-total span:last-child{text-align:right}
+.vend-total b{font-size:20px}
+.vend-total small{color:var(--muted);font-size:13px}
+.eq-lista{display:flex;flex-direction:column}
+.eq-linha{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;border-bottom:1px solid var(--rule,var(--line))}
+.eq-nome{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eq-acoes{display:flex;gap:16px;flex:none}
+.eq-acoes .lnk,.eq-linha > .lnk{min-height:44px;display:inline-flex;align-items:center}
+.eq-edit{gap:8px;padding:6px 0}
+.eq-edit .inp{flex:1;min-width:0}
+.eq-add{display:flex;gap:8px;margin-top:12px}
+.eq-add .inp{flex:1;min-width:0}
+.eq-fora{margin-top:12px}
+.eq-fora summary{cursor:pointer;color:var(--muted);font-weight:600;min-height:44px;display:flex;align-items:center}
+/* gerente da loja: dias pendentes */
+.pend{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+.pend-dia{min-height:56px;border:1px solid var(--warn-line,var(--line));background:var(--warn-soft);color:var(--warn-ink,var(--warn));border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+  font-size:13px;font-weight:600;transition:transform 140ms var(--ease-out)}
+.pend-dia b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
+.pend-dia:active{transform:scale(.97)}
+.gl-row{margin-top:6px;padding-top:10px;border-top:1px dashed var(--line)}
+/* ajustes (três tracinhos) */
+:root[data-letra="grande"] body{zoom:1.15}
+.aj-sec{display:flex;flex-direction:column;gap:8px}
+.aj-sec > b{font-size:15px;font-weight:700}
+.aj-sec > small{color:var(--muted);font-size:13px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--track);border-radius:16px;padding:4px}
+.seg button{min-height:48px;border:0;border-radius:12px;background:transparent;color:var(--muted);font-weight:700;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  transition:background-color 160ms ease,color 160ms ease,transform 140ms var(--ease-out)}
+.seg button .i{width:20px;height:20px}
+.seg button:active{transform:scale(.97)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm)}
+.aj-linha{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:4px;border-top:1px solid var(--rule)}
+.aj-ver{color:var(--muted);font-size:13px;text-align:center;margin:0}
+.band .menu-btn{margin-left:auto}
+
+/* ---------- VendaLog ---------- */
+.big,.kpi b,.tile .v,.dia-t,.feature .mes-l .big{font-stretch:112%;font-weight:800;letter-spacing:-.01em}
+.feature .mes-l .big{font-size:clamp(30px,8vw,40px);line-height:1}
+.feature .regua .fill.ok{background:var(--lance)}
+.feature .chip.ok{background:var(--lance);color:#1d1600}
+.wordmark{display:inline-flex;align-items:center;gap:10px;font-weight:900;font-stretch:118%;font-size:24px;letter-spacing:-.01em;color:var(--header-ink)}
+.wordmark img{width:40px;height:40px;border-radius:11px;display:block}
+.bmark{border-radius:11px;box-shadow:none}
+.hero-placar{display:grid;gap:14px}
+.hero-placar .pl-mini{background:var(--feature);color:#fff;border-radius:var(--radius);padding:18px;display:grid;gap:10px;box-shadow:var(--shadow-md);position:relative;overflow:hidden}
+.hero-placar .pl-mini::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 36px,transparent 36px 72px);pointer-events:none}
+.pl-linha{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:baseline;position:relative;z-index:1}
+.pl-linha b{font-stretch:112%;font-weight:800;font-size:22px;font-variant-numeric:tabular-nums}
+.pl-linha span{color:rgba(255,255,255,.75);font-size:14px}
+.pl-barra{grid-column:1/-1;height:8px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
+.pl-barra i{display:block;height:100%;background:var(--lance);border-radius:99px}
+.trava{display:flex;gap:12px;align-items:flex-start;background:var(--raised);border:1px dashed var(--control);border-radius:var(--radius);padding:16px}
+.trava .i{flex:none;width:22px;height:22px;color:var(--muted)}
+.trava b{display:block;font-size:16px}
+.trava p{margin:4px 0 10px;color:var(--muted)}
+.plano-lista{margin:8px 0 14px;padding-left:18px;color:var(--muted);display:grid;gap:4px}
+.role-tile.travado{opacity:.62}
+.empresa-cod{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.auth-alt{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin-top:4px}
+</style>
+</head>
+<body>
+<div id="view"><div class="card carregando">Carregando…</div></div>
+<div id="dlg"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(async function(){
+'use strict';
+/* ---------- qual tela abrir ----------
+   Link com ?loja=CÓDIGO abre a tela daquela loja e o aparelho passa a lembrar dela
+   (assim o ícone instalado na tela do celular abre direto na loja certa).
+   Sem código: tela da gerência (com senha). */
+const BOOT = (function(){
+  let t = '';
+  try { t = new URLSearchParams(location.search).get('loja') || ''; } catch(e){}
+  t = String(t).replace(/[^A-Za-z0-9]/g,'').slice(0,40);
+  try { if (t) localStorage.setItem('cota_loja', t); else t = localStorage.getItem('cota_loja') || ''; } catch(e){}
+  let e = '';
+  try { e = (new URLSearchParams(location.search).get('e') || '').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,40); } catch(_){}
+  try { if (e) { if (localStorage.getItem('placar_emp') !== e) { localStorage.removeItem('cota_loja'); localStorage.removeItem('cota_gl'); t = ''; } localStorage.setItem('placar_emp', e); } else e = localStorage.getItem('placar_emp') || ''; } catch(_){}
+  const ger = window.MODO_GERENCIA || location.hash === '#gerencia';
+  return { modo: ger ? 'ger' : (t ? 'loja' : 'inicio'), token: ger ? '' : t, emp: e };
+})();
+
+const BASE = location.origin + location.pathname.replace(/(index|gerencia|admin)\.html$/,'');
+const LINK_EMP = () => BASE + (EMPRESA.slug ? '?e=' + EMPRESA.slug : '');
+let EMPRESA = { slug: BOOT.emp, nome: '', gerenteLoja: false };
+const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const pad = n => String(n).padStart(2,'0');
+const diasDe = m => new Date(+m.slice(0,4), +m.slice(5,7), 0).getDate();
+const addMes = (m,n) => { let y=+m.slice(0,4), mm=+m.slice(5,7)+n; while(mm<1){mm+=12;y--} while(mm>12){mm-=12;y++} return y+'-'+pad(mm); };
+const nomeMes = m => MESES[+m.slice(5,7)-1] + ' de ' + m.slice(0,4);
+const nomeMesC = m => MESES[+m.slice(5,7)-1];
+function brl(c){ const n=c<0; c=Math.abs(Math.round(c)); return (n?'−':'')+'R$ '+String(Math.floor(c/100)).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+pad(c%100); }
+function brlN(c){ c=Math.round(c); return String(Math.floor(c/100)).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+pad(c%100); }
+const dataBR = d => d.slice(8,10)+'/'+d.slice(5,7);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pctTxt = p => Math.round(p*100) + '%';
+const store = {
+  get(k){ try { return sessionStorage.getItem(k) || localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v,lembrar){ try { sessionStorage.setItem(k,v); if (lembrar) localStorage.setItem(k,v); } catch(e){} },
+  del(k){ try { sessionStorage.removeItem(k); localStorage.removeItem(k); } catch(e){} }
+};
+function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('on'), Math.max(3000, String(t).length*70)); }
+
+const MARK = 'data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2716%27%20fill%3D%27%230B3F28%27/%3E%3Crect%20x%3D%2710%27%20y%3D%2713%27%20width%3D%2744%27%20height%3D%2730%27%20rx%3D%276%27%20fill%3D%27%230F5C3A%27%20stroke%3D%27%235FC28E%27%20stroke-width%3D%272%27/%3E%3Cpath%20d%3D%27M19%2022h7v12h-7zM38%2022h7v12h-7z%27%20fill%3D%27none%27%20stroke%3D%27%23fff%27%20stroke-width%3D%273.2%27%20stroke-linejoin%3D%27round%27/%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2725%27%20r%3D%271.8%27%20fill%3D%27%23F2C230%27/%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2731%27%20r%3D%271.8%27%20fill%3D%27%23F2C230%27/%3E%3Crect%20x%3D%2714%27%20y%3D%2748%27%20width%3D%2736%27%20height%3D%274%27%20rx%3D%272%27%20fill%3D%27%23F2C230%27/%3E%3C/svg%3E';
+const LOGO = MARK;
+let INSTALAR = '';
+const pagina = (topo, corpo, nav) => topo + '<main><div class="main-in">' + INSTALAR + corpo + '</div></main>' + (nav || '');
+const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia!' : h < 18 ? 'Boa tarde!' : 'Boa noite!'; };
+function bandaTopo(o){
+  return `<header class="band"><div class="band-in">
+    <div class="row"><span class="brand"><img class="bmark" src="${MARK}" alt="VendaLog"><h1 class="inline">${o.titulo}</h1></span><span class="row" style="gap:6px">${o.botoes || ''}${BTN_MENU()}</span></div>
+    ${o.sub ? `<span class="sub">${o.sub}</span>` : ''}${o.extra || ''}</div></header>`;
+}
+const bandaEntrada = (titulo, sub) => `<header class="band welcome home"><div class="band-in"><div class="row"><span class="wordmark"><img src="${MARK}" alt="">VendaLog</span>${BTN_MENU('menu-btn')}</div><span class="hello">${saudacao()}</span><h1>${titulo}</h1><span class="sub">${sub}</span></div></header>`;
+const bandaFluxo = (voltar, titulo, sub) => `<header class="band welcome flow"><div class="band-in"><div class="row"><button class="linkbtn round" type="button" data-a="${voltar}" aria-label="Voltar">${ic('esq')}</button><img class="bmark" src="${MARK}" alt="">${BTN_MENU('menu-btn')}</div><h1>${titulo}</h1>${sub ? `<span class="sub">${sub}</span>` : ''}</div></header>`;
+
+/* ---------- ajustes (três tracinhos) ---------- */
+const VERSAO = 'p1';
+const BTN_MENU = (cls) => `<button class="linkbtn round ${cls || ''}" type="button" data-a="menu" aria-label="Ajustes">${ic('menu')}</button>`;
+const pref = { get(k, d){ try { return localStorage.getItem(k) || d; } catch(_){ return d; } }, set(k, v){ try { localStorage.setItem(k, v); } catch(_){} } };
+function aplicarPrefs(){
+  const t = pref.get('vl_tema', 'auto'), f = pref.get('vl_letra', 'normal'), r = document.documentElement;
+  if (t === 'auto') delete r.dataset.theme; else r.dataset.theme = t;
+  if (f === 'grande') r.dataset.letra = 'grande'; else delete r.dataset.letra;
+}
+function abrirAjustes(){
+  const el = document.getElementById('dlg');
+  const seg = (k, def, ops) => `<div class="seg" role="group">${ops.map(o => `<button type="button" data-pk="${k}" data-pv="${o[0]}" aria-pressed="${pref.get(k, def) === o[0]}">${o[2] ? ic(o[2]) : ''}${o[1]}</button>`).join('')}</div>`;
+  const logado = (S.modo === 'loja') || S.gerOk || (S.modo === 'gl' && !!S.glToken);
+  el.innerHTML = `<div class="ovl" role="dialog" aria-modal="true" aria-labelledby="aj-t"><div class="dlg">
+    <h3 id="aj-t">Ajustes</h3>
+    <div class="aj-sec"><b>Aparência</b>${seg('vl_tema', 'auto', [['auto','Automático','auto'],['light','Claro','sol'],['dark','Escuro','lua']])}
+      <small>Automático segue o modo claro ou escuro do celular.</small></div>
+    <div class="aj-sec"><b>Tamanho da letra</b>${seg('vl_letra', 'normal', [['normal','Normal'],['grande','Grande']])}</div>
+    <div class="aj-sec"><b>Aplicativo</b>
+      <button class="btn ghost" type="button" id="aj-atualizar">${ic('atualizar')} Buscar versão nova</button>
+      ${logado ? `<button class="btn ghost" type="button" id="aj-sair">${ic('sair')} Sair desta conta</button>` : ''}
+      <small>Use "Buscar versão nova" se o app parecer desatualizado. Seus dados ficam na planilha e não se perdem.</small></div>
+    <button class="btn" type="button" id="aj-fechar">Pronto</button>
+    <p class="aj-ver">VendaLog, versão ${VERSAO}</p></div></div>`;
+  const fim = () => { el.innerHTML = ''; };
+  el.querySelector('.ovl').onclick = e => {
+    if (e.target.classList.contains('ovl')) return fim();
+    const b = e.target.closest('[data-pk]');
+    if (b) { pref.set(b.dataset.pk, b.dataset.pv); aplicarPrefs(); el.querySelectorAll(`[data-pk="${b.dataset.pk}"]`).forEach(x => x.setAttribute('aria-pressed', x === b)); }
+  };
+  el.querySelector('#aj-fechar').onclick = fim;
+  el.querySelector('#aj-atualizar').onclick = async () => {
+    toast('Buscando a versão nova…');
+    try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch(_){}
+    try { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.update())); } catch(_){}
+    location.reload();
+  };
+  const sair = el.querySelector('#aj-sair');
+  if (sair) sair.onclick = () => { fim(); const b = document.querySelector('[data-a="sair"],[data-a="sair-loja"],[data-a="sair-gl"]'); if (b) b.click(); };
+  el.querySelector('#aj-fechar').focus();
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-a="menu"]')) abrirAjustes(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('#dlg [aria-labelledby="aj-t"]')) document.getElementById('dlg').innerHTML = ''; });
+
+/* ---------- conversa com a planilha ---------- */
+async function call(fn){
+  const args = Array.prototype.slice.call(arguments,1);
+  if (!window.PL) throw new Error('REDE');
+  const f = window.PL.api[fn];
+  if (!f) throw new Error('FUNCAO_INVALIDA');
+  try { return await f.apply(null, args); }
+  catch(e) { const m = String((e && e.message) || e); throw new Error(/^[A-Z0-9_]+$/.test(m) ? m : 'REDE'); }
+}
+const ERROS = {
+  SENHA:'Senha incorreta.', LINK_INVALIDO:'Este link não é mais válido. Peça um link novo para a gerência.',
+  DIA_INVALIDO:'A loja só lança o dia de hoje. Para corrigir um dia anterior, fale com a gerência.',
+  VALOR_INVALIDO:'Digite o valor da venda (pode ser zero).', EMAIL_INVALIDO:'Algum e-mail não parece certo. Confira e separe os e-mails com ponto e vírgula (;).',
+  SENHA_GL:'Senha do gerente incorreta. Confira com a gerência geral.', GL_INVALIDO:'A senha do gerente foi trocada ou a loja foi desativada. Entre de novo.',
+  SENHA_GL_FORMATO:'A senha do gerente precisa ter exatamente 6 números.',
+  SENHA_CURTA:'A senha precisa ter pelo menos 4 caracteres.', PIN_ERRADO:'Senha da loja incorreta. Confira com a gerência.',
+  BLOQUEADO:'Muitas tentativas erradas. Espere 10 minutos ou peça a senha à gerência.', PIN_FORMATO:'A senha da loja precisa ter exatamente 4 números.', SEM_PARCIAL:'Lance primeiro a parcial das 17h deste dia.', NUMEROS_INVALIDOS:'Confira os números de atendimentos e vendas.', NOME_VAZIO:'Digite o nome da loja.'
+};
+Object.assign(ERROS, {
+  PLANO_LOJAS:'Seu plano permite até este número de lojas. Peça a liberação de mais lojas na aba Acesso.',
+  PLANO_VENDEDORES:'Vendedores e conversão por vendedor fazem parte do plano Completo.',
+  PLANO_GERENTE:'O acesso do gerente da loja ainda não foi liberado para esta empresa. Fale com a gerência.',
+  SEM_EMPRESA:'Abra o app pelo link da sua empresa ou digite o código dela.', EMPRESA_NAO_EXISTE:'Não achamos uma empresa com esse código. Confira com a gerência.',
+  LOGIN_ERRADO:'E-mail ou senha não conferem.', EMAIL_JA_USADO:'Já existe uma conta com esse e-mail. Toque em "Já tenho conta".',
+  SENHA_CURTA6:'A senha precisa ter pelo menos 6 caracteres.', NOME_EMPRESA_VAZIO:'Digite o nome da empresa.',
+  ENTRE_DE_NOVO:'Por segurança, saia e entre de novo antes de trocar a senha.', EM_BREVE:'O resumo por e-mail chega em breve.',
+  ATUALIZE_APP:'O app está desatualizado. Toque nos três tracinhos e em "Buscar versão nova".',
+  JA_MIGRADO:'Os dados já estão no Firebase. Feche e abra o app.', FIREBASE_OCUPADO:'O Firebase já foi iniciado com outra senha da gerência. Fale com o suporte.',
+  SEM_PERMISSAO:'Sem permissão para gravar. Saia e entre de novo.', FIREBASE_INVALIDO:'Os dados do Firebase (firebase-config.js) estão incompletos.',
+  MES_INVALIDO:'Mês inválido.',
+  USE_VENDEDORES:'Esta loja tem equipe: cada vendedor lança a própria venda e o total do dia é a soma.',
+  VEND_INVALIDO:'Esse vendedor não está mais nesta loja. Toque em Atualizar.', VEND_NOME_REPETIDO:'Já existe um vendedor com esse nome nesta loja.',
+  VEND_COM_VENDAS:'Esse vendedor já tem vendas lançadas.', ACAO_INVALIDA:'Ação inválida.',
+  FUNCAO_INVALIDA:'A planilha ainda está com o código antigo. No Apps Script: Implantar > Gerenciar implantações > lápis > Versão: Nova versão > Implantar.',
+  RESPOSTA_INVALIDA:'A planilha respondeu com erro. Confira se o Código.gs foi colado inteiro, salve e publique uma Nova versão.',
+  LOJA_INVALIDA:'Essa loja não existe mais. Toque em Atualizar.',
+  REDE:'Sem conexão com a internet. Confira a internet e tente de novo.'
+});
+function msgErro(e){
+  const m = String((e && e.message) || e);
+  if (ERROS[m]) return [m, ERROS[m]];
+  for (const k in ERROS) if (m.indexOf(k) >= 0) return [k, ERROS[k]];
+  return ['', 'A planilha respondeu: "' + m.slice(0, 160) + '". Mande um print desta mensagem para quem cuida do app.'];
+}
+
+/* ---------- estado ---------- */
+let D = null, HOJE = '', MES_ATUAL = '';
+const S = { criando:false, erroEmp:'', lista:null, lojaEsc:null, pinErro:'', modo: BOOT.modo, token: BOOT.token, senha: '', gerOk:false, glToken:'', alvo:'loja', vsel:null, vedit:null, mes:'', ref:'', gv:'rede', f:{data:'',valor:0}, msg:'', erroSenha:'', ocupado:false, ultima:'' };
+const view = document.getElementById('view');
+function usar(d){
+  D = d; HOJE = d.hoje; MES_ATUAL = d.mesAtual; S.mes = d.mes;
+  D.recursos = d.recursos || {};
+  if (d.empresa && d.empresa.slug) { EMPRESA.slug = d.empresa.slug; EMPRESA.nome = d.empresa.nome; EMPRESA.plano = d.empresa.plano; try { localStorage.setItem('placar_emp', d.empresa.slug); } catch(_){} }
+  if (!S.ref || !S.ref.startsWith(MES_ATUAL) || S.ref > HOJE) S.ref = HOJE;
+  if (!S.f.data || !S.f.data.startsWith(S.mes) || S.f.data > HOJE) S.f.data = S.mes === MES_ATUAL ? HOJE : S.mes + '-' + pad(diasDe(S.mes));
+  S.ultima = new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+}
+const lojaById = id => D.lojas.find(l => l.id === id);
+const GERX = () => S.modo === 'ger' || S.modo === 'gl';   // telas com lançamento de qualquer dia
+// lojas que aparecem nos quadros: as ativas e as desativadas que tiveram venda no mês
+const LV = () => D.lojas.filter(l => l.ativa !== false || Object.keys(l.vendas).length);
+const ATIVAS = () => D.lojas.filter(l => l.ativa !== false);
+const cotaDe = (l,m) => (l.cotas && l.cotas[m]) || 0;
+
+/* ---------- cálculos ---------- */
+function calc(l, m, ref){
+  const DIAS = diasDe(m), cota = cotaDe(l,m);
+  const fechado = m < MES_ATUAL;
+  if (fechado || !ref) ref = fechado ? m + '-' + pad(DIAS) : HOJE;
+  const dia = +ref.slice(8,10);
+  const cotaDia = Math.round(cota / DIAS);
+  const vendaDia = l.vendas[ref];
+  const doMes = Object.keys(l.vendas).filter(d => d.startsWith(m) && d <= ref).map(d => [d, l.vendas[d]]);
+  const vendido = doMes.reduce((a,x) => a+x[1], 0);
+  const falta = Math.max(0, cota - vendido);
+  const pct = cota ? vendido / cota : 0;
+  const esperado = dia / DIAS;
+  const restantes = DIAS - dia + (vendaDia == null ? 1 : 0);
+  const porDia = restantes > 0 ? Math.ceil(falta / restantes) : falta;
+  const r = esperado ? pct / esperado : 1;
+  const status = !cota ? ['neu','Sem cota'] : pct >= 1 ? ['ok', fechado ? 'Bateu a cota' : 'Cota batida'] : fechado ? ['bad','Não bateu'] : r >= 1 ? ['ok','No ritmo'] : r >= 0.9 ? ['warn','Atenção'] : ['bad','Abaixo do ritmo'];
+  const diasBase = vendaDia == null ? dia - 1 : dia;
+  const media = diasBase > 0 ? vendido / diasBase : 0;
+  const proj = fechado ? vendido : Math.round(media * DIAS);
+  const melhor = doMes.reduce((a,x) => !a || x[1] > a[1] ? x : a, null);
+  // parcial das 17h, atendimentos e número de vendas
+  const P = l.parcial || {}, A = l.atend || {}, Q = l.qtd || {};
+  const diasQ = Object.keys(Q).filter(d => d.startsWith(m) && d <= ref);
+  const atendMes = Object.keys(A).filter(d => d.startsWith(m) && d <= ref).reduce((a,d) => a + A[d], 0);
+  const qtdMes = diasQ.reduce((a,d) => a + Q[d], 0);
+  const vendQ = diasQ.reduce((a,d) => a + (l.vendas[d] || 0), 0);
+  const extra = { parcialDia: P[ref], atendDia: A[ref], qtdDia: Q[ref], atendMes, qtdMes, vendQ };
+  return { ...extra, DIAS, cota, dia, cotaDia, vendaDia, vendido, falta, pct, esperado, restantes, porDia, status, media, proj, projPct: cota ? proj/cota : 0,
+    diasLanc: doMes.length, melhor, fechado, diffDia: vendaDia == null ? null : vendaDia - cotaDia };
+}
+
+/* ---------- confirmação ---------- */
+function confirmar(o){
+  return new Promise(res => {
+    const el = document.getElementById('dlg');
+    el.innerHTML = `<div class="ovl" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><div class="dlg">
+      <h3 id="dlg-t">${o.titulo}</h3>${o.corpo}
+      ${o.digitar ? `<div><label class="lbl" for="dlg-txt">Para confirmar, digite ${o.digitar}</label><input class="inp" id="dlg-txt" autocomplete="off" autocapitalize="characters"></div>` : ''}
+      <button class="btn ${o.perigo ? 'dng' : ''}" id="dlg-sim" ${o.digitar ? 'disabled' : ''}>${o.sim}</button>
+      <button class="btn ghost" id="dlg-nao">${o.nao || 'Cancelar'}</button></div></div>`;
+    const fim = v => { el.innerHTML = ''; res(v); };
+    el.querySelector('#dlg-sim').onclick = () => fim(true);
+    el.querySelector('#dlg-nao').onclick = () => fim(false);
+    el.querySelector('.ovl').onclick = e => { if (e.target.classList.contains('ovl')) fim(false); };
+    const txt = el.querySelector('#dlg-txt');
+    if (txt) { txt.oninput = () => { el.querySelector('#dlg-sim').disabled = txt.value.trim().toUpperCase() !== o.digitar; }; txt.focus(); }
+    else el.querySelector('#dlg-nao').focus();
+  });
+}
+async function conferirVenda(l, data, novo, tipo, atend, qtd){
+  const m = data.slice(0,7), cotaDia = m === S.mes ? Math.round(cotaDe(l,m) / diasDe(m)) : 0;
+  const parc = (l.parcial || {})[data], tot = l.vendas[data];
+  const antigo = tipo === 'parcial' ? parc : tot;
+  const nomeTipo = tipo === 'parcial' ? 'a parcial das 17h' : 'o fechamento';
+  const avisos = [];
+  if (tipo === 'fechamento') {
+    if (parc != null && novo < parc) avisos.push(`A venda total (${brl(novo)}) está menor que a parcial das 17h (${brl(parc)}).`);
+    if (qtd > atend) avisos.push(`Há mais vendas (${qtd}) do que atendimentos (${atend}).`);
+  } else if (tot != null && novo > tot) avisos.push(`A parcial das 17h (${brl(novo)}) está maior que a venda total já lançada (${brl(tot)}).`);
+  if (novo === 0) avisos.unshift(`Valor zerado: confirme que a ${esc(l.nome)} não vendeu nada ${tipo === 'parcial' ? 'até as 17h' : 'no dia'}.`);
+  if (antigo == null && novo > 0 && cotaDia && (novo < cotaDia * (tipo === 'parcial' ? 0.05 : 0.15) || novo > cotaDia * 4))
+    avisos.push(`${brl(novo)} está muito ${novo < cotaDia ? 'abaixo' : 'acima'} da cota diária da ${esc(l.nome)} (${brl(cotaDia)}).`);
+  const lista = avisos.map(a => `<div class="alerta warn">${a}</div>`).join('');
+  if (antigo != null && antigo !== novo) {
+    const r = antigo ? novo / antigo : null, grande = r !== null && (r < 0.5 || r > 2);
+    const varTxt = r === null ? '' : r < 1 ? `${(Math.round((1-r)*1000)/10).toLocaleString('pt-BR')}% menor` : `${(Math.round((r-1)*1000)/10).toLocaleString('pt-BR')}% maior`;
+    return confirmar({
+      titulo: `Trocar ${nomeTipo} de ${dataBR(data)}?`,
+      corpo: `<p>Já existe ${tipo === 'parcial' ? 'uma parcial das 17h lançada' : 'um fechamento lançado'} para a <b>${esc(l.nome)}</b> neste dia.</p>
+        <div class="troca"><div><small>Lançado</small><b>${brl(antigo)}</b></div><span class="seta">${ic('seta')}</span><div><small>Novo valor</small><b>${brl(novo)}</b></div></div>
+        ${r === null ? '' : grande ? `<div class="alerta">Atenção: o novo valor é ${varTxt} que o lançado. Confira se não faltou ou sobrou algum zero.</div>` : `<p class="muted">O novo valor é ${varTxt} que o lançado.</p>`}${lista}`,
+      sim: `Sim, trocar para ${brl(novo)}`, nao: `Não, manter ${brl(antigo)}`, perigo: grande
+    });
+  }
+  if (avisos.length) return confirmar({ titulo: 'Confira os números', corpo: lista + '<p>Está tudo certo?</p>', sim: 'Sim, está certo', nao: 'Corrigir' });
+  return true;
+}
+
+/* ---------- vendedores ---------- */
+const vendLista = l => (l.vend && l.vend.lista) || [];
+const vendAtivos = l => vendLista(l).filter(v => v.ativo);
+const vendDia = (l, d) => (l.vend && l.vend.dias && l.vend.dias[d]) || {};
+function painelVend(l, d){
+  const vd = vendDia(l, d), ativos = vendAtivos(l);
+  const lista = vendLista(l).filter(v => v.ativo || vd[v.id]);
+  const feitos = ativos.filter(v => vd[v.id]).length;
+  let tv = 0, ta = 0, tq = 0; Object.values(vd).forEach(x => { tv += x.v; ta += x.a; tq += x.q; });
+  let h = `<div class="vend-cab"><b>Venda por vendedor</b><span class="chip ${feitos === ativos.length ? 'ok' : 'warn'}">${feitos} de ${ativos.length} lançaram</span></div><div class="vend-lista">`;
+  lista.forEach(v => {
+    const x = vd[v.id];
+    if (S.vsel === v.id) {
+      h += `<form id="form-vend" class="vend-form" data-vid="${v.id}" data-loja="${l.id}" novalidate>
+        <b class="vend-nome">${esc(v.nome)}</b>
+        <label class="lbl" for="f-valor">Venda de ${esc(v.nome)} no dia</label>
+        <div class="money grande"><span>R$</span><input id="f-valor" inputmode="numeric" autocomplete="off" value="${brlN(S.f.valor)}"></div>
+        <div class="nums">
+          <div><label class="lbl" for="f-atend">Atendimentos</label><input class="inp num" id="f-atend" inputmode="numeric" autocomplete="off" value="${S.f.atend ?? ''}" placeholder="0"></div>
+          <div><label class="lbl" for="f-qtd">Vendas</label><input class="inp num" id="f-qtd" inputmode="numeric" autocomplete="off" value="${S.f.qtd ?? ''}" placeholder="0"></div>
+        </div>
+        <div class="acoes"><button class="btn" type="submit" ${S.ocupado ? 'disabled' : ''}>${S.ocupado ? 'Salvando…' : x ? 'Salvar correção' : 'Lançar venda'}</button><button class="btn ghost" type="button" data-a="vend-fechar">Cancelar</button></div>
+      </form>`;
+    } else {
+      h += `<button class="vend-linha" type="button" data-a="vend-abrir" data-vid="${v.id}">
+        <span class="vend-nome">${esc(v.nome)}${v.ativo ? '' : ' <small>(fora da equipe)</small>'}</span>
+        ${x ? `<span class="vend-v"><b>${brl(x.v)}</b><small>${nInt(x.a)} atend. · ${nInt(x.q)} ${x.q === 1 ? 'venda' : 'vendas'}</small><span class="vend-conv">Conversão <b>${x.a ? pctN(x.q, x.a) : '—'}</b></span></span><span class="chip ok">${ic('certo')}Lançou</span>`
+            : `<span class="vend-v"><small>Toque para lançar</small></span><span class="chip warn">Falta</span>`}
+      </button>`;
+    }
+  });
+  h += `</div><div class="vend-total"><span>Total da loja no dia<small>soma dos vendedores</small></span><span><b>${brl(tv)}</b><small>${nInt(ta)} atend. · ${nInt(tq)} vendas</small><span class="vend-conv tot">Conversão total <b>${ta ? pctN(tq, ta) : '—'}</b></span></span></div>`;
+  return h;
+}
+const callVend = (l, vid, dia, dados) => S.modo === 'loja' ? call('apiLojaVend', S.token, vid, dia, dados)
+  : S.modo === 'gl' ? call('apiGlVend', S.glToken, vid, dia, dados, S.mes) : call('apiGerVend', S.senha, l.id, vid, dia, dados, S.mes);
+const callEquipe = (l, acao, vid, nome) => S.modo === 'gl' ? call('apiGlEquipe', S.glToken, acao, vid, nome, S.mes) : call('apiGerEquipe', S.senha, l.id, acao, vid, nome, S.mes);
+// vendas de cada vendedor no mês
+function tabelaVendMes(l, m){
+  const lista = vendLista(l); if (!lista.length) return '';
+  const dias = (l.vend && l.vend.dias) || {}, tot = {};
+  Object.keys(dias).forEach(d => { if (!d.startsWith(m)) return; Object.keys(dias[d]).forEach(id => { const x = dias[d][id], t = tot[id] = tot[id] || { v:0, a:0, q:0, n:0 }; t.v += x.v; t.a += x.a; t.q += x.q; t.n++; }); });
+  const linhas = lista.filter(v => v.ativo || tot[v.id]).map(v => ({ v, t: tot[v.id] || { v:0, a:0, q:0, n:0 } })).sort((a, b) => b.t.v - a.t.v);
+  if (!linhas.length) return '';
+  const sum = linhas.reduce((s, r) => s + r.t.v, 0);
+  return `<section class="card"><h2 class="sec-t">Vendedores em ${nomeMesC(m)} <small>quanto cada um vendeu</small></h2>
+    <div class="tbl-wrap"><table><thead><tr><th>Vendedor</th><th>Venda</th><th>% da loja</th><th>Atend.</th><th>Vendas</th><th>Conv.</th><th>Ticket médio</th></tr></thead><tbody>
+    ${linhas.map(({ v, t }) => `<tr><td class="loja">${esc(v.nome)}${v.ativo ? '' : ' <small class="muted">(saiu)</small>'}</td><td><b>${brl(t.v)}</b></td><td>${sum ? pctN(t.v, sum) : '—'}</td><td>${nInt(t.a)}</td><td>${nInt(t.q)}</td><td>${t.a ? pctN(t.q, t.a) : '—'}</td><td>${t.q ? brl(Math.round(t.v / t.q)) : '—'}</td></tr>`).join('')}
+    </tbody></table></div></section>`;
+}
+// equipe: incluir, renomear, tirar e trazer de volta
+function cardEquipe(l){
+  const ativos = vendAtivos(l), fora = vendLista(l).filter(v => !v.ativo);
+  return `<section class="card" id="equipe"><h2 class="sec-t">Equipe de vendas <small>${ativos.length} ${ativos.length === 1 ? 'vendedor' : 'vendedores'}</small></h2>
+    <p class="muted" style="margin:0 0 12px">${ativos.length ? 'Cada vendedor lança a própria venda, os atendimentos e as vendas. O total do dia da loja é a soma de todos.' : 'Sem vendedores cadastrados, a loja lança o total do dia como sempre. Ao incluir vendedores, cada um passa a lançar o seu e a loja fica com a soma.'}</p>
+    <div class="eq-lista">${ativos.map(v => S.vedit === v.id
+      ? `<form class="eq-linha eq-edit" id="form-vnome" data-vid="${v.id}" data-loja="${l.id}"><input class="inp" id="vnome" value="${esc(v.nome)}" maxlength="40" aria-label="Novo nome"><button class="btn sm" type="submit">Salvar</button><button class="btn ghost sm" type="button" data-a="vend-ren-cancel">Cancelar</button></form>`
+      : `<div class="eq-linha"><span class="eq-nome">${esc(v.nome)}</span><span class="eq-acoes"><button class="lnk" type="button" data-a="vend-ren" data-vid="${v.id}">Renomear</button><button class="lnk dng-lnk" type="button" data-a="vend-tirar" data-vid="${v.id}" data-loja="${l.id}">Tirar</button></span></div>`).join('')}</div>
+    <form class="eq-add" id="form-vadd" data-loja="${l.id}"><input class="inp" id="vadd" maxlength="40" placeholder="Nome do vendedor" aria-label="Nome do novo vendedor" autocomplete="off"><button class="btn sm" type="submit">Incluir</button></form>
+    ${fora.length ? `<details class="eq-fora"><summary>Fora da equipe (${fora.length})</summary>${fora.map(v => `<div class="eq-linha"><span class="eq-nome muted">${esc(v.nome)}</span><button class="lnk" type="button" data-a="vend-volta" data-vid="${v.id}" data-loja="${l.id}">Voltar para a equipe</button></div>`).join('')}</details>` : ''}
+  </section>`;
+}
+
+/* ---------- travas do plano ---------- */
+const REC = k => !!(D && D.recursos && D.recursos[k]);
+const LINK_PEDIR = () => 'mailto:rrfdesenvolve@gmail.com?subject=' + encodeURIComponent('VendaLog: liberar plano Completo') + '&body=' + encodeURIComponent('Empresa: ' + (EMPRESA.nome || '') + '\nCódigo: ' + (EMPRESA.slug || '') + '\n\nQuero liberar o plano Completo.');
+function trava(titulo, texto){
+  return `<div class="trava">${ic('cadeado')}<div><b>${titulo}</b><p>${texto}</p>${S.modo === 'ger' ? `<a class="btn sec sm" href="${LINK_PEDIR()}">Pedir liberação</a>` : ''}</div></div>`;
+}
+function cardPlano(){
+  const r = D.recursos || {}, comp = r.vendedores && r.gerenteLoja && r.historico;
+  return `<section class="card"><h2 class="sec-t">Seu plano <span class="chip ${comp ? 'ok' : 'neu'}">${comp ? 'Completo' : 'Grátis'}</span></h2>
+    <p class="muted" style="margin:0">Até ${r.lojasMax || 2} lojas${D.lojas ? ` (usando ${D.lojas.length})` : ''}.</p>
+    ${comp ? '' : `<ul class="plano-lista">
+      ${r.lojasMax > 2 ? '' : '<li>Mais lojas</li>'}${r.vendedores ? '' : '<li>Vendedores, com a conversão de cada um</li>'}${r.gerenteLoja ? '' : '<li>Acesso do gerente da loja</li>'}${r.historico ? '' : '<li>Meses anteriores</li>'}${r.emailDiario ? '' : '<li>Resumo diário por e-mail</li>'}
+    </ul><a class="btn" href="${LINK_PEDIR()}">Pedir liberação do plano Completo</a>`}
+  </section>`;
+}
+
+/* ---------- pedaços de tela ---------- */
+function chipDia(c){
+  if (c.vendaDia == null) return c.parcialDia != null ? `<span class="chip warn">Parcial 17h: ${brl(c.parcialDia)} · falta o fechamento</span>` : `<span class="chip neu">Sem lançamento</span>`;
+  return `<span class="chip ${c.diffDia >= 0 ? 'ok' : 'bad'}">${dif(c.diffDia, ' da cota')}</span>`;
+}
+function chipProj(p){ return p >= 1 ? `<span class="chip ok">Vai bater</span>` : p >= .95 ? `<span class="chip warn">Perto</span>` : `<span class="chip bad">Não bate</span>`; }
+function regua(c){
+  const w = Math.min(100, c.pct*100);
+  if (c.fechado) return `<div class="regua semmarca"><div class="fill ${c.status[0]}" style="width:${w}%"></div></div>`;
+  const m = c.esperado*100, pos = m > 85 ? 'end' : m < 15 ? 'start' : '';
+  return `<div class="regua"><div class="fill ${c.status[0]}" style="width:${w}%"></div>
+    <div class="mark ${pos}" style="left:calc(${m}% - 1px)"><b>Ritmo ideal: ${Math.round(m)}%</b></div></div>`;
+}
+function etapaDe(l, d){
+  const p = (l.parcial || {})[d], t = l.vendas[d];
+  return S.f.etapa || (p == null ? 'parcial' : t == null ? 'fechamento' : 'feito');
+}
+function formPassos(l, min, max, ger){
+  const d = S.f.data, A = l.atend || {}, Q = l.qtd || {};
+  const parc = (l.parcial || {})[d], tot = l.vendas[d], etapa = etapaDe(l, d);
+  const corrigindo = !!S.f.etapa && ((S.f.etapa === 'parcial' && parc != null) || (S.f.etapa === 'fechamento' && tot != null));
+  const st1 = parc != null ? 'feito' : 'atual';
+  const equipe = vendAtivos(l), comVend = equipe.length > 0, vd = vendDia(l, d);
+  const todosLancaram = comVend && equipe.every(v => vd[v.id]);
+  const st2 = (comVend ? (tot != null && todosLancaram) : tot != null) ? 'feito' : (parc != null || etapa === 'fechamento') ? 'atual' : 'bloq';
+  const cancelar = corrigindo ? `<button class="btn ghost" type="button" data-a="cancelar-correcao">Cancelar</button>` : '';
+  const dinheiro = `<div class="money grande"><span>R$</span><input id="f-valor" inputmode="numeric" autocomplete="off" value="${brlN(S.f.valor)}"></div>`;
+  let h = `<div class="dia-hdr"><div><span class="lbl">${esc(l.nome)}</span><b class="dia-t">${d === HOJE ? 'Hoje, ' : ''}${dataBR(d)}</b></div>
+      ${ger ? `<input class="inp dia-inp" type="date" id="f-data" value="${d}" min="${min}" max="${max}" aria-label="Escolher o dia">` : ''}</div>
+    <ol class="passos">
+      <li class="${st1}"><span>${st1 === 'feito' ? ic('certo') : '1'}</span>Parcial das 17h</li>
+      <li class="${st2}"><span>${st2 === 'feito' ? ic('certo') : '2'}</span>${comVend ? 'Vendedores' : 'Fechamento do dia'}</li>
+    </ol>`;
+  if (etapa === 'parcial') {
+    h += `<form id="form-venda" class="passo" data-loja="${l.id}" data-tipo="parcial" novalidate>
+      <label class="lbl" for="f-valor">Quanto a loja vendeu até as 17h?</label>${dinheiro}
+      <button class="btn grande" type="submit" ${S.ocupado ? 'disabled' : ''}>${S.ocupado ? 'Salvando…' : corrigindo ? 'Salvar correção' : 'Lançar parcial'}</button>${cancelar}
+      ${ger && parc == null && tot == null ? `<button class="lnk" type="button" data-a="so-fechamento">${comVend ? 'Lançar só os vendedores (sem parcial)' : 'Lançar só o fechamento (sem parcial)'}</button>` : ''}
+    </form>`;
+  } else if (comVend) {
+    h += `${parc != null ? `<p class="feito-linha"><span>${ic('certo')}Parcial das 17h: <b>${brl(parc)}</b></span><button class="lnk" type="button" data-a="corrigir" data-v="parcial">Corrigir</button></p>` : ''}
+      ${painelVend(l, d)}`;
+  } else if (etapa === 'fechamento') {
+    h += `${parc != null && !corrigindo ? `<p class="feito-linha"><span>${ic('certo')}Parcial das 17h: <b>${brl(parc)}</b></span><button class="lnk" type="button" data-a="corrigir" data-v="parcial">Corrigir</button></p>` : ''}
+    <form id="form-venda" class="passo" data-loja="${l.id}" data-tipo="fechamento" novalidate>
+      <label class="lbl" for="f-valor">Venda total do dia</label>${dinheiro}
+      <div class="nums">
+        <div><label class="lbl" for="f-atend">Atendimentos</label><input class="inp num" id="f-atend" inputmode="numeric" autocomplete="off" value="${S.f.atend ?? ''}" placeholder="0"></div>
+        <div><label class="lbl" for="f-qtd">Vendas</label><input class="inp num" id="f-qtd" inputmode="numeric" autocomplete="off" value="${S.f.qtd ?? ''}" placeholder="0"></div>
+      </div>
+      <button class="btn grande" type="submit" ${S.ocupado ? 'disabled' : ''}>${S.ocupado ? 'Salvando…' : corrigindo ? 'Salvar correção' : 'Fechar o dia'}</button>${cancelar}
+    </form>`;
+  } else {
+    const cotaDia = Math.round(cotaDe(l, d.slice(0,7)) / diasDe(d.slice(0,7))), dif = tot - cotaDia;
+    const k = (rot, v, extra) => `<div class="kpi"><span class="lbl">${rot}</span><b>${v}</b>${extra || ''}</div>`;
+    h += `<div class="fechado"><p class="ok-titulo">${ic('certo')}Dia fechado</p>
+      <div class="kpis">
+        ${k('Parcial 17h', parc != null ? brl(parc) : '—')}
+        ${k('Venda do dia', brl(tot), cotaDia ? `<small class="${dif >= 0 ? 'pos' : 'neg'}">${dif2(dif)}</small>` : '')}
+        ${k('Atendimentos', nInt(A[d]))}${k('Vendas', nInt(Q[d]))}
+        ${k('Conversão', A[d] ? pctN(Q[d] || 0, A[d]) : '—')}${k('Ticket médio', Q[d] ? brl(Math.round(tot / Q[d])) : '—')}
+      </div>
+      <div class="acoes"><button class="btn sec sm" type="button" data-a="corrigir" data-v="parcial">Corrigir parcial</button><button class="btn sec sm" type="button" data-a="corrigir" data-v="fechamento">Corrigir fechamento</button></div>
+    </div>`;
+  }
+  if (ger && S.modo === 'ger' && (parc != null || tot != null)) h += `<div class="acoes"><button class="btn dng sm" type="button" data-a="apagar-venda" data-loja="${l.id}" data-dia="${d}">Apagar os lançamentos de ${dataBR(d)}</button></div>`;
+  if (S.msg) h += `<p class="ok-msg" role="status">${S.msg}</p>`;
+  return h;
+}
+const ICONES = {
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  lua: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  auto: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  loja: '<path d="M4 10v10h16V10"/><path d="M3 10l2-6h14l2 6"/><path d="M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/>',
+  cadeado: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  lapis: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>',
+  chave: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M17 6l2 2"/><path d="M15 8l2 2"/>',
+  atualizar: '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M20 20v-4h-4"/>',
+  certo: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  alerta: '<path d="M12 8v5"/><path d="M12 16.5v.5"/><circle cx="12" cy="12" r="9"/>',
+  esq: '<path d="M15 5l-7 7 7 7"/>',
+  dir: '<path d="M9 5l7 7-7 7"/>',
+  baixar: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>',
+  sair: '<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
+  seta: '<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>',
+  sobe: '<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>',
+  desce: '<path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>',
+  painel: '<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/>'
+};
+const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONES[n]}</svg>`;
+const dif = (v, txt) => `${ic(v >= 0 ? 'sobe' : 'desce')}${brl(Math.abs(v))} ${v >= 0 ? 'acima' : 'abaixo'}${txt || ''}`;
+const dif2 = v => `${v >= 0 ? '+' : '−'} ${brl(Math.abs(v))} ${v >= 0 ? 'acima' : 'abaixo'} da cota`;
+const nInt = n => n == null ? '—' : Number(n).toLocaleString('pt-BR');
+const pctN = (a, b) => b ? (Math.round(a / b * 1000) / 10).toLocaleString('pt-BR') + '%' : '—';
+function blocoAtend(c, ref, titulo, soMes){
+  const tDia = c.qtdDia ? brl(Math.round((c.vendaDia || 0) / c.qtdDia)) : '—';
+  const tMes = c.qtdMes ? brl(Math.round(c.vendQ / c.qtdMes)) : '—';
+  const k = (rot, v, sub) => `<div class="kpi"><span class="lbl">${rot}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  if (soMes) return `<section class="card"><h2 class="sec-t">${titulo || 'Atendimento'} <small>mês inteiro</small></h2><div class="kpis">
+    ${k('Atendimentos', nInt(c.atendMes))}${k('Vendas', nInt(c.qtdMes))}${k('Conversão', pctN(c.qtdMes, c.atendMes))}${k('Ticket médio', tMes)}</div></section>`;
+  return `<section class="card"><h2 class="sec-t">${titulo || 'Atendimento'} <small>dia ${dataBR(ref)} · embaixo, o mês até ${dataBR(ref)}</small></h2><div class="kpis">
+    ${k('Parcial 17h', c.parcialDia != null ? brl(c.parcialDia) : '—', c.parcialDia != null ? '' : 'não lançada')}
+    ${k('Atendimentos', nInt(c.atendDia), 'mês: ' + nInt(c.atendMes))}
+    ${k('Vendas', nInt(c.qtdDia), 'mês: ' + nInt(c.qtdMes))}
+    ${k('Conversão', c.atendDia ? pctN(c.qtdDia || 0, c.atendDia) : '—', 'mês: ' + pctN(c.qtdMes, c.atendMes))}
+    ${k('Ticket médio', tDia, 'mês: ' + tMes)}
+  </div></section>`;
+}
+function painelAtual(l, c, ref){
+  const semCota = !c.cota ? `<p class="aviso">A cota deste mês ainda não foi cadastrada pela gerência.</p>` : '';
+  return `<section class="tiles">
+      <div class="tile feature"><span class="lbl">Venda do dia ${dataBR(ref)}</span><span class="v">${c.vendaDia == null ? '—' : brl(c.vendaDia)}</span>${chipDia(c)}</div>
+      <div class="tile"><span class="lbl">Cota diária</span><span class="v">${brl(c.cotaDia)}</span><span class="s">${brl(c.cota)} ÷ ${c.DIAS} dias</span></div>
+      <div class="tile falta"><span class="lbl">Falta para a cota do mês</span><span class="v">${c.falta || !c.cota ? brl(c.falta) : 'Cota batida!'}</span><span class="s">${c.falta ? `${brl(c.porDia)} por dia nos ${c.restantes} dias que restam` : c.cota ? `Superou em ${brl(c.vendido - c.cota)}` : ''}</span></div>
+    </section>
+    <section class="card">
+      <h2 class="sec-t">Cota do mês <span class="chip ${c.status[0]}">${c.status[1]}</span></h2>${semCota}
+      <div class="mes-l"><div><span class="lbl">Vendido até ${dataBR(ref)}</span><span class="big">${brl(c.vendido)}</span> <span class="of">de ${brl(c.cota)}</span></div><div class="big">${pctTxt(c.pct)}</div></div>
+      ${regua(c)}
+      <div class="facts">
+        <div><b>${brl(c.proj)} · ${pctTxt(c.projPct)}</b><span>Projeção de fechamento</span></div>
+        <div><b>${brl(Math.round(c.media))}</b><span>Média diária atual</span></div>
+        <div><b>${c.diasLanc} de ${c.dia}</b><span>Dias com venda lançada</span></div>
+      </div>
+    </section>
+    ${blocoAtend(c, ref)}`;
+}
+function listaLanc(l, m, c, recolhida){
+  const P = l.parcial || {}, A = l.atend || {}, Q = l.qtd || {};
+  const dias = Array.from(new Set(Object.keys(l.vendas).concat(Object.keys(P)))).filter(d => d.startsWith(m)).sort().reverse();
+  const abre = recolhida ? `<details class="card lanc"><summary>Lançamentos de ${nomeMesC(m)} <small>para corrigir um dia anterior, fale com a gerência</small></summary>` : `<section class="card">
+    <h2 class="sec-t">Lançamentos de ${nomeMesC(m)} <small>${m === MES_ATUAL ? 'toque num dia para ver o resumo dele' : 'toque num dia para corrigir'}</small></h2>`;
+  return `${abre}
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Dia</th><th>Parcial 17h</th><th>Venda do dia</th><th>Dif. cota</th><th>Atend.</th><th>Vendas</th><th>Conv.</th></tr></thead>
+      <tbody>${dias.length ? dias.map(d => { const v = l.vendas[d], df = v == null ? null : v - c.cotaDia;
+        return `<tr ${recolhida ? '' : `class="click" data-dia="${d}"`}><td>${dataBR(d)}</td><td>${P[d] != null ? brl(P[d]) : '—'}</td>
+          <td>${v != null ? `<b>${brl(v)}</b>` : '<span class="chip warn">falta fechamento</span>'}</td>
+          <td class="${df == null ? '' : df>=0?'pos':'neg'}">${df == null ? '—' : (df>=0?'+':'−') + ' ' + brl(Math.abs(df))}</td>
+          <td>${nInt(A[d])}</td><td>${nInt(Q[d])}</td><td>${A[d] ? pctN(Q[d] || 0, A[d]) : '—'}</td></tr>`; }).join('')
+        : '<tr><td colspan="7" class="vazio">Nenhum lançamento neste mês.</td></tr>'}</tbody>
+    </table></div>
+  ${recolhida ? '</details>' : '</section>'}`;
+}
+
+/* ================= TELA DA LOJA ================= */
+function cardMes(c, titulo, rotulo){
+  const k = (rot, v, sub) => `<div class="kpi"><span class="lbl">${rot}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  return `<section class="card feature">
+    <h2 class="sec-t">${titulo} <span class="chip ${c.status[0]}">${c.status[1]}</span></h2>
+    ${!c.cota ? '<p class="aviso">A cota deste mês ainda não foi cadastrada.</p>' : ''}
+    <div class="mes-l"><div><span class="lbl">${rotulo}</span><span class="big">${brl(c.vendido)}</span> <span class="of">de ${brl(c.cota)}</span></div><div class="big">${pctTxt(c.pct)}</div></div>
+    ${regua(c)}
+    <div class="kpis">
+      ${k('Falta para a cota', c.falta || !c.cota ? brl(c.falta) : 'Cota batida!')}
+      ${k('Precisa vender por dia', c.falta ? brl(c.porDia) : '—', c.falta ? `nos ${c.restantes} dias que restam` : '')}
+      ${k('Cota do dia', brl(c.cotaDia))}
+      ${k('Projeção do mês', brl(c.proj), pctTxt(c.projPct) + ' da cota')}
+      ${k('Conversão do mês', pctN(c.qtdMes, c.atendMes), nInt(c.qtdMes) + ' vendas em ' + nInt(c.atendMes) + ' atend.')}
+      ${k('Ticket médio do mês', c.qtdMes ? brl(Math.round(c.vendQ / c.qtdMes)) : '—')}
+    </div>
+  </section>`;
+}
+// resumo do dia de uma loja (só leitura), com aviso quando falta lançamento
+function resumoDiaLoja(l, ref){
+  const parc = (l.parcial || {})[ref], tot = l.vendas[ref], A = (l.atend || {})[ref], Q = (l.qtd || {})[ref];
+  const m = ref.slice(0,7), cotaDia = Math.round(cotaDe(l, m) / diasDe(m)), dif = tot == null ? null : tot - cotaDia;
+  const quando = ref === HOJE ? 'hoje' : 'em ' + dataBR(ref);
+  const st = parc == null && tot == null ? ['bad', 'alerta', `${esc(l.nome)} não lançou nada ${quando}`, 'Nem a parcial das 17h, nem o fechamento. Avise a loja.']
+    : tot == null ? ['warn', 'alerta', `${esc(l.nome)} lançou só a parcial ${quando}`, 'Ainda falta o fechamento do dia.']
+    : ['ok', 'certo', 'Dia fechado', parc == null ? 'Fechamento lançado sem a parcial das 17h.' : 'Parcial e fechamento lançados.'];
+  const k = (rot, v, sub) => `<div class="kpi"><span class="lbl">${rot}</span><b>${v}</b>${sub || ''}</div>`;
+  return `<section class="card">
+    <div class="status-dia ${st[0]}"><span class="ic">${ic(st[1])}</span><div><b>${st[2]}</b><span>${st[3]}</span></div></div>
+    <div class="kpis">
+      ${k('Parcial 17h', parc != null ? brl(parc) : '—')}
+      ${k('Venda do dia', tot != null ? brl(tot) : '—', dif != null && cotaDia ? `<small class="${dif >= 0 ? 'pos' : 'neg'}">${dif2(dif)}</small>` : `<small>cota do dia ${brl(cotaDia)}</small>`)}
+      ${k('Atendimentos', nInt(A))}${k('Vendas', nInt(Q))}
+      ${k('Conversão', A ? pctN(Q || 0, A) : '—')}${k('Ticket médio', Q && tot != null ? brl(Math.round(tot / Q)) : '—')}
+    </div>
+  </section>`;
+}
+function telaLoja(){
+  const l = D.lojas[0];
+  if (S.f.data !== HOJE) S.f = { data: HOJE, valor: 0 };
+  const c = calc(l, MES_ATUAL, HOJE);
+  const k = (rot, v, sub) => `<div class="kpi"><span class="lbl">${rot}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const topo = bandaTopo({ titulo: esc(l.nome), sub: `${esc(EMPRESA.nome || 'VendaLog')} · atualizado às ${S.ultima}`,
+    botoes: `<button class="linkbtn" data-a="atualizar" type="button" aria-label="Atualizar agora">${ic('atualizar')}</button><button class="linkbtn" data-a="sair-loja" type="button">Sair</button>` });
+  return pagina(topo, `<section class="card loja-acao">${formPassos(l, MES_ATUAL + '-01', HOJE, false)}</section>
+  ${cardMes(c, 'Meu mês · ' + nomeMesC(MES_ATUAL), 'Vendido no mês')}
+  ${listaLanc(l, MES_ATUAL, c, true)}`);
+}
+
+/* ================= GERENTE DA LOJA ================= */
+function telaGlPin(){
+  const l = S.lojaEsc || {};
+  return pagina(bandaFluxo('ir-gl', esc(l.nome || ''), 'Acesso do gerente da loja'), `<form class="card pinbox" id="form-gl">
+    <span class="lockico">${ic('cadeado')}</span>
+    <p>Digite a senha de 6 números do gerente. A gerência geral passa essa senha.</p>
+    ${l.glPrototipo ? `<p class="nota">Protótipo: a senha do gerente desta loja é <b>${esc(l.glPrototipo)}</b>.</p>` : ''}
+    <div><label class="lbl" for="gl-senha">Senha do gerente</label><input class="inp pin" id="gl-senha" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 números"></div>
+    <label class="chk"><input type="checkbox" id="gl-lembrar"> Lembrar neste aparelho</label>
+    <p class="nota" style="margin:0;text-align:left">Marque só no seu celular. Em aparelho da loja, deixe desmarcado.</p>
+    ${S.pinErro ? `<p class="erro">${S.pinErro}</p>` : ''}
+    <button class="btn grande" type="submit" ${S.ocupado ? 'disabled' : ''}>${S.ocupado ? 'Entrando…' : 'Entrar'}</button>
+  </form>`);
+}
+// dias do mês (até hoje) sem fechamento
+function diasPendentes(l, m){
+  const fim = m === MES_ATUAL ? HOJE : m + '-' + pad(diasDe(m)), out = [];
+  for (let d = 1; d <= diasDe(m); d++) { const dia = m + '-' + pad(d); if (dia > fim) break; if (l.vendas[dia] == null) out.push(dia); }
+  return out;
+}
+function telaGl(){
+  const l = D.lojas[0], m = S.mes, atual = m === MES_ATUAL;
+  S.gv = l.id;
+  const topo = bandaTopo({ titulo: esc(l.nome), sub: `Gerente da loja · atualizado às ${S.ultima}`,
+    botoes: `<button class="linkbtn" data-a="atualizar" type="button" aria-label="Atualizar agora">${ic('atualizar')}</button><button class="linkbtn" data-a="sair-gl" type="button">Sair</button>`,
+    extra: `<div class="mesnav"><button data-a="mes" data-v="-1" ${m <= D.mesMin ? 'disabled' : ''} aria-label="Mês anterior">${ic('esq')}</button><b>${nomeMes(m)}</b><button data-a="mes" data-v="1" ${atual ? 'disabled' : ''} aria-label="Próximo mês">${ic('dir')}</button></div>` });
+  const pend = diasPendentes(l, m);
+  const hojePend = atual && pend[pend.length - 1] === HOJE;   // hoje ainda está em andamento
+  const lista = hojePend ? pend.slice(0, -1) : pend;
+  let h = lista.length
+    ? `<section class="card"><h2 class="sec-t">Dias sem fechamento <small>${lista.length} ${lista.length === 1 ? 'dia' : 'dias'}</small></h2>
+        <p class="muted" style="margin:0 0 12px">Toque num dia para lançar.</p>
+        <div class="pend">${lista.map(d => `<button class="pend-dia" type="button" data-a="pend" data-dia="${d}"><b>${d.slice(8,10)}/${d.slice(5,7)}</b><span>${diaSemana(d)}</span></button>`).join('')}</div></section>`
+    : `<p class="ok-msg" style="margin:0">Nenhum dia pendente em ${nomeMesC(m)}${hojePend ? ' (o dia de hoje ainda pode ser lançado pela loja)' : ''}.</p>`;
+  h += gerLoja(l);
+  return pagina(topo, h);
+}
+function diaSemana(d){ return ['dom','seg','ter','qua','qui','sex','sáb'][new Date(+d.slice(0,4), +d.slice(5,7) - 1, +d.slice(8,10)).getDay()]; }
+function sairGl(){
+  store.del('cota_gl');
+  S.glToken = ''; D = null; S.modo = 'inicio'; S.mes = ''; S.gv = 'rede'; S.msg = ''; S.f = { data:'', valor:0 }; S.editAberto = false;
+  render();
+}
+function msgGl(l){
+  return `Acesso do gerente – ${l.nome}\n1) Abra o app: ${LINK_EMP()}\n2) Toque em "Gerente da loja" e escolha ${l.nome}\n3) Digite a senha ${l.senhaGl}\nCom esse acesso você lança os dias que faltaram e corrige valores da sua loja. Não passe essa senha para a equipe.`;
+}
+
+/* ================= GERÊNCIA ================= */
+function telaSenha(){
+  if (S.criando) return pagina(bandaFluxo('voltar-inicio', 'Criar conta grátis', 'Leva um minuto. Até 2 lojas sem pagar nada.'), `<form class="card pinbox" id="form-criar">
+    <div><label class="lbl" for="cr-emp">Nome da empresa</label><input class="inp" id="cr-emp" autocomplete="organization" maxlength="60" placeholder="Ex.: Calçados Aurora"></div>
+    <div><label class="lbl" for="cr-email">Seu e-mail</label><input class="inp" id="cr-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false"></div>
+    <div><label class="lbl" for="cr-senha">Crie uma senha</label><input class="inp" id="cr-senha" type="password" autocomplete="new-password" minlength="6" placeholder="Pelo menos 6 caracteres"></div>
+    ${S.erroSenha ? `<p class="erro">${S.erroSenha}</p>` : ''}
+    <button class="btn grande" type="submit" ${S.ocupado ? 'disabled' : ''}>${S.ocupado ? 'Criando…' : 'Criar conta'}</button>
+    <div class="auth-alt"><button class="lnk" type="button" data-a="ir-entrar">Já tenho conta</button></div>
+  </form>`);
+  return pagina(bandaFluxo('voltar-inicio', 'Entrar', 'Gerência da empresa'), `<form class="card pinbox" id="form-senha">
+    <span class="lockico">${ic('cadeado')}</span>
+    <div><label class="lbl" for="email">E-mail</label><input class="inp" id="email" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false"></div>
+    <div><label class="lbl" for="senha">Senha</label><input class="inp" id="senha" type="password" autocomplete="current-password"></div>
+    ${S.erroSenha ? `<p class="erro">${S.erroSenha}</p>` : ''}
+    <button class="btn grande" type="submit" ${S.ocupado ? 'disabled' : ''}>${S.ocupado ? 'Entrando…' : 'Entrar'}</button>
+    <div class="auth-alt"><button class="lnk" type="button" data-a="esqueci">Esqueci a senha</button><button class="lnk" type="button" data-a="ir-criar">Criar conta grátis</button></div>
+  </form>`);
+}
+function telaGerencia(){
+  const m = S.mes, atual = m === MES_ATUAL;
+  const lojaSel = typeof S.gv === 'number' ? S.gv : '';
+  const abas = [['rede', atual ? 'Rede' : 'Resumo', 'painel'], ['cotas', 'Lojas e cotas', 'loja'], ['ajustes', 'Acesso', 'chave']];
+  const topo = bandaTopo({ titulo: esc(EMPRESA.nome || 'Gerência'), sub: `Gerência · atualizado às ${S.ultima}`,
+    botoes: `<button class="linkbtn" data-a="atualizar" type="button" aria-label="Atualizar agora">${ic('atualizar')}</button><button class="linkbtn" data-a="sair" type="button">Sair</button>`,
+    extra: `<div class="mesnav"><button data-a="mes" data-v="-1" ${m <= D.mesMin ? 'disabled' : ''} aria-label="Mês anterior">${ic('esq')}</button><b>${nomeMes(m)}</b><button data-a="mes" data-v="1" ${atual ? 'disabled' : ''} aria-label="Próximo mês">${ic('dir')}</button></div>
+      <nav class="toptabs" aria-label="Seções">${abas.map(a => `<button class="tt" data-gv="${a[0]}" ${S.gv === a[0] ? 'aria-current="page"' : ''}>${ic(a[2])}${a[1]}</button>`).join('')}</nav>` });
+  const navAbas = `<nav class="tabs" aria-label="Seções"><div class="tabs-in">${abas.map(a => `<button class="tab" aria-selected="${S.gv === a[0]}" data-gv="${a[0]}">${ic(a[2])}<span>${a[1]}</span></button>`).join('')}</div></nav>`;
+  let h = `<section class="card sel-loja"><label class="lbl" for="sel-loja">Ver uma loja</label>
+    <div class="selwrap"><span class="ico">${ic('loja')}</span><select class="inp" id="sel-loja"><option value="">Escolha a loja…</option>${LV().map(l => `<option value="${l.id}" ${lojaSel === l.id ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}</select></div></section>`;
+  if (D.senhaPadrao) h += `<p class="aviso">A senha da gerência ainda é a padrão (1234). Troque em <button class="lnk" data-gv="ajustes">Acesso</button>.</p>`;
+  if (!atual) h += `<div class="passado"><div><b>Você está vendo ${nomeMes(m)}</b><span>Mês encerrado. As lojas continuam lançando em ${nomeMesC(MES_ATUAL)}.</span></div><button class="btn sm" data-a="mes-atual">Voltar para ${nomeMesC(MES_ATUAL)}</button></div>`;
+  const semCota = ATIVAS().filter(l => !cotaDe(l, m));
+  if (semCota.length && S.gv !== 'cotas' && S.gv !== 'ajustes') h += `<p class="aviso">Sem cota cadastrada em ${nomeMesC(m)}: ${semCota.map(l => esc(l.nome)).join(', ')}. <button class="lnk" data-gv="cotas">Cadastrar cotas</button></p>`;
+  if (S.gv === 'rede') h += atual ? gerRede() : gerResumo();
+  else if (S.gv === 'cotas') h += gerCotas();
+  else if (S.gv === 'ajustes') h += gerAjustes();
+  else { const l = lojaById(S.gv); h += l ? gerLoja(l) : gerRede(); }
+  return pagina(topo, h, navAbas);
+}
+function totais(m, ref){
+  const cs = LV().map(l => [l, calc(l, m, ref)]);
+  const T = cs.reduce((a,x) => { const c=x[1]; return { cota:a.cota+c.cota, cotaDia:a.cotaDia+c.cotaDia, vendaDia:a.vendaDia+(c.vendaDia||0), vendido:a.vendido+c.vendido, falta:a.falta+c.falta, proj:a.proj+c.proj,
+    parcialDia: c.parcialDia != null ? (a.parcialDia || 0) + c.parcialDia : a.parcialDia, atendDia: c.atendDia != null ? (a.atendDia || 0) + c.atendDia : a.atendDia,
+    qtdDia: c.qtdDia != null ? (a.qtdDia || 0) + c.qtdDia : a.qtdDia, vendaDiaQ: a.vendaDiaQ + (c.qtdDia != null ? (c.vendaDia || 0) : 0),
+    atendMes:a.atendMes+c.atendMes, qtdMes:a.qtdMes+c.qtdMes, vendQ:a.vendQ+c.vendQ }; },
+    {cota:0,cotaDia:0,vendaDia:0,vendido:0,falta:0,proj:0,parcialDia:null,atendDia:null,qtdDia:null,vendaDiaQ:0,atendMes:0,qtdMes:0,vendQ:0});
+  T.pct = T.cota ? T.vendido/T.cota : 0;
+  return [cs, T];
+}
+function gerRede(){
+  const m = MES_ATUAL, ref = S.ref, DIAS = diasDe(m);
+  const [cs, T] = totais(m, ref);
+  const semLanc = cs.filter(x => x[1].vendaDia == null).map(x => x[0].nome);
+  const semParc = cs.filter(x => x[1].parcialDia == null).map(x => x[0].nome);
+  const dia = +ref.slice(8,10), esp = dia/DIAS, rT = esp ? T.pct/esp : 1;
+  const stT = T.pct >= 1 ? ['ok','Cota batida'] : rT >= 1 ? ['ok','No ritmo'] : rT >= .9 ? ['warn','Atenção'] : ['bad','Abaixo do ritmo'];
+  const diffT = T.vendaDia - T.cotaDia, projPctT = T.cota ? T.proj/T.cota : 0, projDiff = T.proj - T.cota;
+  const nBate = cs.filter(x => x[1].projPct >= 1).length;
+  return `
+  <section class="card">
+    <div><label class="lbl" for="g-data">Dia de referência</label>
+      <input class="inp" type="date" id="g-data" value="${ref}" min="${m}-01" max="${HOJE}"></div>
+    ${semParc.length ? `<p class="aviso">Sem parcial das 17h em ${dataBR(ref)}: ${semParc.map(esc).join(', ')}.</p>` : `<p class="ok-msg">Todas as lojas lançaram a parcial das 17h de ${dataBR(ref)}.</p>`}
+    ${semLanc.length ? `<p class="aviso">Sem fechamento em ${dataBR(ref)}: ${semLanc.map(esc).join(', ')}.</p>` : `<p class="ok-msg">Todas as lojas lançaram o fechamento de ${dataBR(ref)}.</p>`}
+  </section>
+  <section class="card">
+    <h2 class="sec-t">Lançamentos de ${dataBR(ref)} <small>toque numa loja para ver o resumo</small></h2>
+    <div class="dia-lista" role="list">
+      <div class="dl-cab" aria-hidden="true"><span>Loja</span><span>Parcial 17h</span><span>Fechamento</span><span>Situação</span></div>
+      ${cs.slice().sort((a,b) => (a[1].parcialDia != null) - (b[1].parcialDia != null) || (a[1].vendaDia != null) - (b[1].vendaDia != null)).map(x => { const l=x[0], c=x[1];
+        const st = c.parcialDia == null ? ['bad','Falta parcial'] : c.vendaDia == null ? ['warn','Falta fechamento'] : ['ok','Dia fechado'];
+        return `<button class="dl-linha" role="listitem" data-gv="${l.id}" type="button">
+          <span class="dl-nome">${esc(l.nome)}</span>
+          <span class="dl-v"><small>Parcial</small>${c.parcialDia != null ? brl(c.parcialDia) : '—'}</span>
+          <span class="dl-v"><small>Fechamento</small>${c.vendaDia != null ? `<b>${brl(c.vendaDia)}</b>` : '—'}</span>
+          <span class="dl-st"><span class="chip ${st[0]}">${st[1]}</span></span></button>`; }).join('')}
+      <div class="dl-total"><span class="dl-nome">Rede</span><span class="dl-v"><small>Parcial</small>${T.parcialDia != null ? brl(T.parcialDia) : '—'}</span><span class="dl-v"><small>Fechamento</small><b>${brl(T.vendaDia)}</b></span><span></span></div>
+    </div>
+  </section>
+  <section class="tiles">
+    <div class="tile feature"><span class="lbl">Venda do dia · rede</span><span class="v">${brl(T.vendaDia)}</span>
+      <span class="chip ${diffT >= 0 ? 'ok' : 'bad'}">${dif(diffT, ' da cota')}</span></div>
+    <div class="tile"><span class="lbl">Cota diária · rede</span><span class="v">${brl(T.cotaDia)}</span><span class="s">${brl(T.cota)} ÷ ${DIAS} dias</span></div>
+    <div class="tile falta"><span class="lbl">Falta para a cota · rede</span><span class="v">${brl(T.falta)}</span><span class="s">Vendido ${brl(T.vendido)} de ${brl(T.cota)}</span></div>
+  </section>
+  <section class="card feature">
+    <h2 class="sec-t">Cota do mês · rede <span class="chip ${stT[0]}">${stT[1]}</span></h2>
+    <div class="mes-l"><div><span class="lbl">Vendido até ${dataBR(ref)}</span><span class="big">${brl(T.vendido)}</span> <span class="of">de ${brl(T.cota)}</span></div><div class="big">${pctTxt(T.pct)}</div></div>
+    ${regua({pct:T.pct, esperado:esp, status:stT})}
+  </section>
+  ${blocoAtend({ ...T, vendaDia: T.vendaDiaQ }, ref, 'Atendimento · rede')}
+  <section class="card proj">
+    <h2 class="sec-t">Projeção de fechamento · rede ${chipProj(projPctT)}</h2>
+    <div class="mes-l"><div><span class="lbl">Se mantiver o ritmo atual, fecha o mês em</span><span class="big">${brl(T.proj)}</span> <span class="of">cota ${brl(T.cota)}</span></div><div class="big">${pctTxt(projPctT)}</div></div>
+    <div class="facts">
+      <div><b class="${projDiff>=0?'pos':'neg'}">${projDiff>=0?'+':'−'} ${brl(Math.abs(projDiff))}</b><span>${projDiff>=0?'Acima':'Abaixo'} da cota no fechamento</span></div>
+      <div><b>${nBate} de ${cs.length}</b><span>Lojas com projeção de bater a cota</span></div>
+      <div><b>${brl(Math.round(T.proj/DIAS))}</b><span>Média diária atual da rede</span></div>
+    </div>
+    <p class="nota">Cálculo: média diária vendida até ${dataBR(ref)} × ${DIAS} dias do mês. Dias ainda sem lançamento não entram na média.</p>
+  </section>
+  <section class="card">
+    <h2 class="sec-t">Por loja <small>toque numa loja para abrir e editar</small></h2>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Loja</th><th>Venda do dia</th><th>Cota diária</th><th>Vendido no mês</th><th>Cota do mês</th><th>Falta</th><th>%</th><th>Situação</th><th>Atend.</th><th>Vendas</th><th>Conv.</th><th>Ticket</th></tr></thead>
+      <tbody>${cs.slice().sort((a,b) => b[1].pct - a[1].pct).map(x => { const l=x[0], c=x[1]; return `<tr class="click" data-gv="${l.id}">
+        <td class="loja">${esc(l.nome)}</td>
+        <td>${c.vendaDia == null ? '<span class="chip neu">Sem lançamento</span>' : `<span class="${c.diffDia>=0?'pos':'neg'}">${brl(c.vendaDia)}</span>`}</td>
+        <td>${brl(c.cotaDia)}</td><td>${brl(c.vendido)}</td><td>${brl(c.cota)}</td><td>${brl(c.falta)}</td>
+        <td><b>${pctTxt(c.pct)}</b></td><td><span class="chip ${c.status[0]}">${c.status[1]}</span></td>
+        <td>${nInt(c.atendDia)}</td><td>${nInt(c.qtdDia)}</td><td>${c.atendDia ? pctN(c.qtdDia || 0, c.atendDia) : '—'}</td><td>${c.qtdDia ? brl(Math.round((c.vendaDia || 0) / c.qtdDia)) : '—'}</td></tr>`; }).join('')}</tbody>
+      <tfoot><tr><td>Total</td><td>${brl(T.vendaDia)}</td><td>${brl(T.cotaDia)}</td><td>${brl(T.vendido)}</td><td>${brl(T.cota)}</td><td>${brl(T.falta)}</td><td>${pctTxt(T.pct)}</td><td></td>
+        <td>${nInt(T.atendDia)}</td><td>${nInt(T.qtdDia)}</td><td>${T.atendDia ? pctN(T.qtdDia || 0, T.atendDia) : '—'}</td><td>${T.qtdDia ? brl(Math.round(T.vendaDiaQ / T.qtdDia)) : '—'}</td></tr></tfoot>
+    </table></div>
+  </section>
+  <section class="card">
+    <h2 class="sec-t">Projeção por loja <small>da maior para a menor</small></h2>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Loja</th><th>Média diária</th><th>Projeção do mês</th><th>Cota do mês</th><th>Diferença</th><th>Proj. %</th><th></th></tr></thead>
+      <tbody>${cs.slice().sort((a,b) => b[1].projPct - a[1].projPct).map(x => { const l=x[0], c=x[1], d = c.proj - c.cota; return `<tr class="click" data-gv="${l.id}">
+        <td class="loja">${esc(l.nome)}</td><td>${brl(Math.round(c.media))}</td><td><b>${brl(c.proj)}</b></td><td>${brl(c.cota)}</td>
+        <td class="${d>=0?'pos':'neg'}">${d>=0?'+':'−'} ${brl(Math.abs(d))}</td><td><b>${pctTxt(c.projPct)}</b></td><td>${chipProj(c.projPct)}</td></tr>`; }).join('')}</tbody>
+      <tfoot><tr><td>Rede</td><td>${brl(Math.round(T.proj/DIAS))}</td><td>${brl(T.proj)}</td><td>${brl(T.cota)}</td><td class="${projDiff>=0?'pos':'neg'}">${projDiff>=0?'+':'−'} ${brl(Math.abs(projDiff))}</td><td>${pctTxt(projPctT)}</td><td>${chipProj(projPctT)}</td></tr></tfoot>
+    </table></div>
+  </section>`;
+}
+function gerResumo(){
+  const m = S.mes, DIAS = diasDe(m);
+  const [cs, T] = totais(m);
+  const res = T.vendido - T.cota;
+  const bateram = cs.filter(x => x[1].cota && x[1].pct >= 1);
+  const st = T.pct >= 1 ? ['ok','Rede bateu a cota'] : ['bad','Rede não bateu a cota'];
+  const melhor = cs.slice().sort((a,b) => b[1].pct - a[1].pct)[0];
+  const porDia = {};
+  D.lojas.forEach(l => Object.keys(l.vendas).forEach(d => { if (d.startsWith(m)) porDia[d] = (porDia[d]||0) + l.vendas[d]; }));
+  let melhorDia = null; Object.keys(porDia).forEach(d => { if (!melhorDia || porDia[d] > melhorDia[1]) melhorDia = [d, porDia[d]]; });
+  return `
+  <section class="tiles">
+    <div class="tile feature"><span class="lbl">Vendido em ${nomeMesC(m)}</span><span class="v">${brl(T.vendido)}</span><span class="s">${DIAS} dias · média ${brl(Math.round(T.vendido/DIAS))} por dia</span></div>
+    <div class="tile"><span class="lbl">Cota do mês · rede</span><span class="v">${brl(T.cota)}</span><span class="s">Cota diária ${brl(Math.round(T.cota/DIAS))}</span></div>
+    <div class="tile falta"><span class="lbl">Resultado</span><span class="v">${res>=0?'+':'−'} ${brl(Math.abs(res))}</span><span class="s">${res>=0?'Acima da cota':'Faltou para a cota'}</span></div>
+  </section>
+  <section class="card feature">
+    <h2 class="sec-t">Fechamento · rede <span class="chip ${st[0]}">${st[1]}</span></h2>
+    <div class="mes-l"><div><span class="lbl">Vendido no mês</span><span class="big">${brl(T.vendido)}</span> <span class="of">de ${brl(T.cota)}</span></div><div class="big">${pctTxt(T.pct)}</div></div>
+    ${regua({pct:T.pct, status:st, fechado:true})}
+    <div class="facts">
+      <div><b>${bateram.length} de ${cs.length}</b><span>Lojas que bateram a cota</span></div>
+      <div><b>${melhor ? esc(melhor[0].nome) + ' · ' + pctTxt(melhor[1].pct) : '—'}</b><span>Melhor resultado</span></div>
+      <div><b>${melhorDia ? dataBR(melhorDia[0]) + ' · ' + brl(melhorDia[1]) : '—'}</b><span>Melhor dia da rede</span></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2 class="sec-t">Atendimento · rede <small>mês inteiro</small></h2>
+    <div class="kpis">
+      <div class="kpi"><span class="lbl">Atendimentos</span><b>${nInt(T.atendMes)}</b></div>
+      <div class="kpi"><span class="lbl">Vendas</span><b>${nInt(T.qtdMes)}</b></div>
+      <div class="kpi"><span class="lbl">Conversão</span><b>${pctN(T.qtdMes, T.atendMes)}</b></div>
+      <div class="kpi"><span class="lbl">Ticket médio</span><b>${T.qtdMes ? brl(Math.round(T.vendQ / T.qtdMes)) : '—'}</b></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2 class="sec-t">Resultado por loja <small>toque numa loja para ver os dias</small></h2>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Loja</th><th>Vendido</th><th>Cota</th><th>Diferença</th><th>%</th><th>Dias lançados</th><th></th><th>Atend.</th><th>Vendas</th><th>Conv.</th><th>Ticket</th></tr></thead>
+      <tbody>${cs.slice().sort((a,b) => b[1].pct - a[1].pct).map(x => { const l=x[0], c=x[1], d = c.vendido - c.cota; return `<tr class="click" data-gv="${l.id}">
+        <td class="loja">${esc(l.nome)}</td><td>${brl(c.vendido)}</td><td>${brl(c.cota)}</td>
+        <td class="${d>=0?'pos':'neg'}">${d>=0?'+':'−'} ${brl(Math.abs(d))}</td><td><b>${pctTxt(c.pct)}</b></td><td>${c.diasLanc} de ${DIAS}</td>
+        <td><span class="chip ${c.status[0]}">${c.status[1]}</span></td>
+        <td>${nInt(c.atendMes)}</td><td>${nInt(c.qtdMes)}</td><td>${pctN(c.qtdMes, c.atendMes)}</td><td>${c.qtdMes ? brl(Math.round(c.vendQ / c.qtdMes)) : '—'}</td></tr>`; }).join('')}</tbody>
+      <tfoot><tr><td>Rede</td><td>${brl(T.vendido)}</td><td>${brl(T.cota)}</td><td class="${res>=0?'pos':'neg'}">${res>=0?'+':'−'} ${brl(Math.abs(res))}</td><td>${pctTxt(T.pct)}</td><td></td><td></td>
+        <td>${nInt(T.atendMes)}</td><td>${nInt(T.qtdMes)}</td><td>${pctN(T.qtdMes, T.atendMes)}</td><td>${T.qtdMes ? brl(Math.round(T.vendQ / T.qtdMes)) : '—'}</td></tr></tfoot>
+    </table></div>
+  </section>`;
+}
+function gerLoja(l){
+  const m = S.mes, atual = m === MES_ATUAL, c = calc(l, m, atual ? S.ref : null);
+  const max = atual ? HOJE : m + '-' + pad(c.DIAS);
+  if (!S.editAberto) S.f = { data: atual ? S.ref : (S.f.data && S.f.data.startsWith(m) ? S.f.data : max), valor: 0 };
+  let h = '';
+  if (atual) {
+    h += `<section class="card"><div class="dia-hdr"><div><span class="lbl">${esc(l.nome)}</span><b class="dia-t">${S.ref === HOJE ? 'Hoje, ' : ''}${dataBR(S.ref)}</b></div>
+      <input class="inp dia-inp" type="date" id="g-data" value="${S.ref}" min="${m}-01" max="${HOJE}" aria-label="Ver outro dia"></div></section>`;
+    h += resumoDiaLoja(l, S.ref);
+    h += cardMes(c, 'Mês · ' + nomeMesC(m), 'Vendido até ' + dataBR(S.ref));
+  } else {
+    const d = c.vendido - c.cota;
+    h += `<section class="card feature">
+      <h2 class="sec-t">${esc(l.nome)} · fechamento de ${nomeMesC(m)} <span class="chip ${c.status[0]}">${c.status[1]}</span></h2>
+      <div class="mes-l"><div><span class="lbl">Vendido no mês</span><span class="big">${brl(c.vendido)}</span> <span class="of">de ${brl(c.cota)}</span></div><div class="big">${pctTxt(c.pct)}</div></div>
+      ${regua(c)}
+      <div class="facts">
+        <div><b class="${d>=0?'pos':'neg'}">${d>=0?'+':'−'} ${brl(Math.abs(d))}</b><span>${d>=0?'Acima da cota':'Faltou para a cota'}</span></div>
+        <div><b>${brl(Math.round(c.vendido / c.DIAS))}</b><span>Média por dia</span></div>
+        <div><b>${c.melhor ? dataBR(c.melhor[0]) + ' · ' + brl(c.melhor[1]) : '—'}</b><span>Melhor dia</span></div>
+      </div>
+    </section>`;
+    h += blocoAtend(c, null, 'Atendimento', true);
+  }
+  if (REC('vendedores')) h += tabelaVendMes(l, m);
+  h += listaLanc(l, m, c);
+  h += REC('vendedores') ? cardEquipe(l) : `<section class="card">${trava('Vendedores e conversão', 'Cada vendedor lança a própria venda, os atendimentos e as vendas, e você vê a conversão de cada um. Disponível no plano Completo.')}</section>`;
+  h += `<details class="editar" id="editar" ${S.editAberto ? 'open' : ''}><summary>${ic('lapis')}${S.modo === 'gl' ? 'Lançar ou corrigir um dia' : 'Lançar, corrigir ou apagar'}</summary>
+    <div class="card loja-acao">${formPassos(l, m + '-01', max, true)}</div></details>`;
+  return h;
+}
+function gerCotas(){
+  const ativas = ATIVAS(), inativas = D.lojas.filter(l => l.ativa === false);
+  const cm = S.cotasMes || S.mes;
+  const cot = (S.cotasData && S.cotasData.mes === cm) ? S.cotasData.cotas : null;
+  const cotaV = l => cot ? (cot[l.id] || 0) : cotaDe(l, cm);
+  const opcoes = []; for (let x = D.mesMin; x <= addMes(MES_ATUAL, 3); x = addMes(x, 1)) opcoes.push(x);
+  return `<section class="card">
+    <h2 class="sec-t">Lojas e cotas <small>só a gerência altera</small></h2>
+    <div class="form" style="grid-template-columns:minmax(0,280px)"><div><label class="lbl" for="cotas-mes">Cotas do mês</label>
+      <select class="inp" id="cotas-mes">${opcoes.map(x => `<option value="${x}" ${x === cm ? 'selected' : ''}>${nomeMes(x)}${x === MES_ATUAL ? ' (atual)' : x > MES_ATUAL ? ' (próximo)' : ''}</option>`).join('')}</select></div></div>
+    <p class="muted" style="margin:12px 0 14px">A cota salva vale para ${nomeMes(cm)} e para os meses seguintes, até você mudar de novo. As lojas veem a cota nova na próxima vez que abrirem o app.</p>
+    <form id="form-cotas"><div class="cotas-edit">${ativas.map(l => `
+      <div><label class="lbl" for="n-${l.id}">Nome da loja</label><input class="inp" id="n-${l.id}" value="${esc(l.nome)}" maxlength="60"></div>
+      <div><label class="lbl" for="c-${l.id}">Cota de ${nomeMesC(cm)}</label><div class="money"><span>R$</span><input id="c-${l.id}" class="mask" data-c="${cotaV(l)}" inputmode="numeric" value="${brlN(cotaV(l))}"></div></div>
+      <div class="linha-acao"><button class="lnk" type="button" data-a="desativar" data-id="${l.id}">Desativar</button><button class="lnk dng-lnk" type="button" data-a="excluir-loja" data-id="${l.id}">Excluir ${esc(l.nome)}</button></div>`).join('')}
+    </div><div class="acoes"><button class="btn" type="submit" ${S.ocupado ? 'disabled' : ''}>${S.ocupado ? 'Salvando…' : 'Salvar nomes e cotas'}</button></div>
+    ${S.msg ? `<p class="ok-msg" role="status">${S.msg}</p>` : ''}</form>
+  </section>
+  ${D.lojas.length >= (D.recursos.lojasMax || 2) ? `<section class="card">${trava('Adicionar loja', 'Seu plano permite até ' + (D.recursos.lojasMax || 2) + ' lojas. Peça a liberação para cadastrar mais.')}</section>` : `<section class="card">
+    <h2 class="sec-t">Adicionar loja</h2>
+    <form id="form-add-loja"><div class="cotas-edit">
+      <div><label class="lbl" for="nl-nome">Nome da loja nova</label><input class="inp" id="nl-nome" maxlength="60" placeholder="Ex.: Loja Barra"></div>
+      <div><label class="lbl" for="nl-cota">Cota de ${nomeMesC(cm)}</label><div class="money"><span>R$</span><input id="nl-cota" class="mask" data-c="0" inputmode="numeric" value="0,00"></div></div>
+    </div><div class="acoes"><button class="btn" type="submit">＋ Adicionar loja</button></div></form>
+    <p class="nota">A loja nova ganha uma senha própria na aba <b>Acesso</b>.</p>
+  </section>`}
+  ${inativas.length ? `<section class="card">
+    <h2 class="sec-t">Lojas desativadas <small>não conseguem entrar no app</small></h2>
+    <div class="links">${inativas.map(l => `<div class="lr-inativa"><b>${esc(l.nome)}</b><span class="acoes" style="margin:0"><button class="btn sec sm" data-a="reativar" data-id="${l.id}" type="button">Reativar</button><button class="btn ghost sm dng-lnk" data-a="excluir-loja" data-id="${l.id}" type="button">Excluir</button></span></div>`).join('')}</div>
+  </section>` : ''}`;
+}
+function gerAjustes(){
+  const base = BASE;
+  return cardPlano() + `<section class="card">
+    <h2 class="sec-t">Acesso das lojas</h2>
+    <p class="muted" style="margin:0 0 12px">Todas as lojas usam o mesmo link da empresa. Cada loja entra com a própria senha de 4 números.${REC('gerenteLoja') ? ' O gerente de cada loja tem uma senha de 6 números: com ela, lança os dias que faltaram e corrige valores, só da própria loja.' : ''} Toque em <b>Copiar mensagem</b> e cole no WhatsApp da loja: já vai com o link, o passo a passo e a senha.</p>
+    <div class="linkrow"><b>Link do aplicativo</b><input class="inp" id="lk-app" readonly value="${esc(LINK_EMP())}"><div class="acoes" style="margin:0"><button class="btn sec sm" data-a="copiar-app" type="button">Copiar link</button></div></div>
+    <div class="links" style="margin-top:14px">${ATIVAS().map(l => `<div class="linkrow">
+      <div class="pinrow"><b>${esc(l.nome)}</b><span class="pin-atual">Senha: <b>${esc(l.pin || '----')}</b></span></div>
+      <div class="pin-edit"><input class="inp" id="pin-${l.id}" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 números" aria-label="Nova senha da ${esc(l.nome)}">
+        <button class="btn sec sm" data-a="salvar-pin" data-id="${l.id}" type="button">Salvar senha</button></div>
+      <div class="acoes" style="margin:0"><button class="btn sm" data-a="copiar-msg" data-id="${l.id}" type="button">Copiar mensagem</button><button class="btn ghost sm" data-a="gerar-pin" data-id="${l.id}" type="button">Gerar outra senha</button></div>
+      ${REC('gerenteLoja') ? `      <div class="pinrow gl-row"><b>Gerente da loja</b><span class="pin-atual">Senha: <b>${esc(l.senhaGl || '------')}</b></span></div>
+      <div class="pin-edit"><input class="inp" id="gl-${l.id}" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 números" aria-label="Nova senha do gerente da ${esc(l.nome)}">
+        <button class="btn sec sm" data-a="salvar-gl" data-id="${l.id}" type="button">Salvar senha</button></div>
+      <div class="acoes" style="margin:0"><button class="btn sm" data-a="copiar-gl" data-id="${l.id}" type="button">Copiar acesso do gerente</button><button class="btn ghost sm" data-a="gerar-gl" data-id="${l.id}" type="button">Gerar outra senha</button></div>
+` : ''}
+    </div>`).join('')}</div>
+    <p class="nota">Você entra pelo mesmo aplicativo, no botão <b>Gerência</b>.</p>
+  </section>
+  <section class="card">
+    ${REC('emailDiario') ? `<h2 class="sec-t">Resumo diário por e-mail</h2><p class="muted" style="margin:0">Todo dia à noite: venda de cada loja, cota do dia, acumulado do mês e quem não lançou. Este recurso chega em breve e vai para ${esc(D.email || 'o e-mail da conta')}.</p>`
+      : trava('Resumo diário por e-mail', 'Todo dia à noite, um e-mail com a venda de cada loja e quem não lançou. Disponível no plano Completo.')}
+  </section>
+  <section class="card">
+    <h2 class="sec-t">Senha da sua conta</h2>
+    <form id="form-senha-nova" class="form" style="grid-template-columns:minmax(0,1fr) auto">
+      <div><label class="lbl" for="aj-senha">Nova senha</label><input class="inp" id="aj-senha" type="password" autocomplete="new-password" minlength="6" placeholder="Pelo menos 6 caracteres"></div>
+      <button class="btn" type="submit">Trocar senha</button>
+    </form>
+  </section>`;
+}
+
+/* ================= instalar como aplicativo ================= */
+let promptInstalar = null;
+const instalado = () => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch(e){ return false; } };
+const ehIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const ehAndroid = /android/i.test(navigator.userAgent);
+const dentroDeApp = /FBAN|FBAV|Instagram|WhatsApp|; wv\)|Line\//i.test(navigator.userAgent);
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); promptInstalar = e; render(); });
+window.addEventListener('appinstalled', () => { promptInstalar = null; try { localStorage.setItem('cota_instalado','1'); } catch(_){} toast('Aplicativo instalado! Agora abra pelo ícone VendaLog na tela do celular.'); render(); });
+function bannerInstalar(){
+  if (window.PROTOTIPO) return '';
+  let dispensado = false; try { dispensado = localStorage.getItem('cota_instalado') === '1'; } catch(_){}
+  if (instalado() || dispensado) return '';
+  const quem = (S.modo === 'loja' || S.modo === 'gl') && D && D.lojas[0] ? 'da ' + esc(D.lojas[0].nome) : 'da gerência';
+  if (promptInstalar) return `<section class="instalar"><b>Instale o aplicativo</b>
+    <p>Fica com o ícone VendaLog na tela do celular e abre direto na tela ${quem}.</p>
+    <button class="btn" data-a="instalar">${ic('baixar')}Instalar aplicativo</button></section>`;
+  if (ehIOS) return `<section class="instalar"><b>Coloque na tela de início</b>
+    <ol><li>Abra este link no <u>Safari</u>.</li><li>Toque no botão Compartilhar (quadrado com seta para cima).</li><li>Toque em <u>Adicionar à Tela de Início</u> e depois em Adicionar.</li></ol>
+    <button class="lnk" data-a="ja-instalei">Já fiz isso</button></section>`;
+  if (dentroDeApp) return `<section class="instalar"><b>Abra no Chrome para instalar</b>
+    <p>Este link abriu dentro de outro aplicativo (como o WhatsApp), que não consegue instalar.</p>
+    <ol><li>Toque nos três pontinhos ⋮ no canto de cima.</li><li>Toque em <u>Abrir no Chrome</u>.</li><li>No Chrome, toque em <u>Instalar aplicativo</u>.</li></ol></section>`;
+  if (ehAndroid) return `<section class="instalar"><b>Instale o aplicativo</b>
+    <ol><li>Toque nos três pontinhos ⋮ do Chrome, no canto de cima.</li><li>Toque em <u>Instalar app</u>. Se só aparecer "Adicionar à tela inicial", toque nele e escolha <u>Instalar</u>.</li></ol>
+    <button class="lnk" data-a="ja-instalei">Já instalei</button></section>`;
+  return '';
+}
+
+/* ================= render e ações ================= */
+function render(){
+  INSTALAR = bannerInstalar();
+  view.classList.toggle('wide', (S.modo === 'ger' && S.gerOk) || (S.modo === 'gl' && !!D));
+  if (S.modo === 'inicio') { view.innerHTML = telaInicio(); return; }
+  if (S.modo === 'escolher') { view.innerHTML = telaEscolher(); return; }
+  if (S.modo === 'pin') { view.innerHTML = telaPin(); const i = document.getElementById('pin'); if (i) i.focus(); return; }
+  if (S.modo === 'loja') { if (D) view.innerHTML = telaLoja(); return; }
+  if (S.modo === 'glpin') { view.innerHTML = telaGlPin(); const i = document.getElementById('gl-senha'); if (i) i.focus(); return; }
+  if (S.modo === 'gl') { if (D) view.innerHTML = telaGl(); return; }
+  view.innerHTML = S.gerOk ? telaGerencia() : telaSenha();
+}
+function telaErro(t){ INSTALAR = ''; view.classList.remove('wide'); view.innerHTML = pagina(bandaEntrada('VendaLog', 'Algo não saiu como esperado'), `<div class="card lock"><h2>Ops</h2><p>${esc(t)}</p><button class="btn" data-a="recarregar">Tentar de novo</button>${S.modo === 'loja' ? '<button class="btn ghost" data-a="sair-loja">Sair desta loja</button>' : ''}</div>`); }
+function telaInicio(){
+  if (!EMPRESA.slug) return pagina(bandaEntrada('O placar de vendas das suas lojas', 'Cada loja lança o dia. Você vê a cota de todas, na hora.'), `
+    <div class="hero-placar">
+      <div class="pl-mini" aria-hidden="true">
+        <div class="pl-linha"><span>Loja Centro</span><b>94%</b><div class="pl-barra"><i style="width:94%"></i></div></div>
+        <div class="pl-linha"><span>Loja Shopping</span><b>71%</b><div class="pl-barra"><i style="width:71%"></i></div></div>
+        <div class="pl-linha"><span>Loja Avenida</span><b>108%</b><div class="pl-barra"><i style="width:100%"></i></div></div>
+      </div>
+      <button class="btn grande" type="button" data-a="ir-criar">Criar conta grátis</button>
+      <button class="btn sec grande" type="button" data-a="ir-ger">Já tenho conta</button>
+    </div>
+    <section class="card">
+      <h2 class="sec-t">Sou de uma loja</h2>
+      <p class="muted" style="margin:0 0 12px">Abra o link que a gerência mandou ou digite o código da empresa.</p>
+      <form class="empresa-cod" id="form-empresa"><input class="inp" id="emp-cod" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Código da empresa" aria-label="Código da empresa"><button class="btn" type="submit">Continuar</button></form>
+      ${S.erroEmp ? `<p class="erro">${esc(S.erroEmp)}</p>` : ''}
+    </section>
+    <p class="nota" style="text-align:center">Grátis para até 2 lojas. Sem cartão.</p>`);
+  const gl = EMPRESA.gerenteLoja;
+  return pagina(bandaEntrada(esc(EMPRESA.nome || 'VendaLog'), 'Lançamento do dia e cota das lojas'), `<h2 class="sect">Como você vai usar o app?</h2>
+    <button class="role-main feature" data-a="ir-loja" type="button"><span class="ico">${ic('loja')}</span><span class="stack"><span class="t">Sou loja</span><span class="small">Lançar o meu dia e ver a minha cota</span></span><span class="go">${ic('dir')}</span></button>
+    <div class="roles2"><button class="role-tile ${gl ? '' : 'travado'}" data-a="ir-gl" type="button"><span class="ico">${ic(gl ? 'lapis' : 'cadeado')}</span><span class="t">Gerente da loja</span><span class="small">${gl ? 'Lançar dias pendentes e corrigir' : 'Ainda não liberado'}</span></button><button class="role-tile" data-a="ir-ger" type="button"><span class="ico">${ic('cadeado')}</span><span class="t">Gerência</span><span class="small">Painel, cotas e senhas</span></button></div>
+    <p class="nota" style="text-align:center"><button class="lnk" type="button" data-a="trocar-empresa">Não é a sua empresa? Trocar</button></p>`);
+}
+function telaEscolher(){
+  const corpo = S.lista == null ? '<p class="carregando" style="padding:20px 0">Carregando as lojas…</p>'
+    : S.lista.length ? S.lista.map(l => `<button class="lchoice" type="button" data-a="esc-loja" data-id="${l.id}"><span class="ico">${ic('loja')}</span><span class="stack"><span class="t">${esc(l.nome)}</span></span>${ic('dir')}</button>`).join('')
+    : '<p style="padding:18px;margin:0">Nenhuma loja cadastrada ainda. Fale com a gerência.</p>';
+  return pagina(bandaFluxo('voltar-inicio', S.alvo === 'gl' ? 'Gerente de qual loja?' : 'Qual é a sua loja?', 'Toque na sua loja para continuar'), `<section class="card lgroup">${corpo}</section>`);
+}
+function telaPin(){
+  const l = S.lojaEsc || {};
+  return pagina(bandaFluxo('ir-loja', esc(l.nome || ''), 'Digite a senha de 4 números da loja'), `<form class="card pinbox" id="form-pin">
+    <span class="lockico">${ic('cadeado')}</span>
+    <p>Ela é pedida só uma vez neste aparelho.</p>
+    ${l.pinPrototipo ? `<p class="nota">Protótipo: a senha desta loja é <b>${esc(l.pinPrototipo)}</b>.</p>` : ''}
+    <div><label class="lbl" for="pin">Senha da loja</label><input class="inp pin" id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div>
+    ${S.pinErro ? `<p class="erro">${S.pinErro}</p>` : ''}
+    <button class="btn grande" type="submit" ${S.ocupado ? 'disabled' : ''}>${S.ocupado ? 'Entrando…' : 'Entrar'}</button>
+  </form>`);
+}
+const ocupadoDigitando = () => { const a = document.activeElement; return (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) || document.getElementById('dlg').innerHTML || S.ocupado || S.f.valor; };
+
+async function carregar(silencioso){
+  try {
+    if (S.modo === 'loja') usar(await call('apiLoja', S.token));
+    else if (S.modo === 'gl') { usar(await call('apiGl', S.glToken, S.mes || '')); S.gv = D.lojas[0].id; }
+    else { usar(await call('apiGer', S.senha, S.mes || '')); S.gerOk = true; }
+    render();
+  } catch(e) {
+    const [k, t] = msgErro(e);
+    if (k === 'SENHA') { S.gerOk = false; S.senha = ''; S.erroSenha = ''; render(); return; }
+    if (k === 'GL_INVALIDO' && S.modo === 'gl') { sairGl(); toast(t); return; }
+    if (k === 'LINK_INVALIDO' && S.modo === 'loja') { sairLoja(); toast('A senha da loja foi trocada ou a loja foi desativada. Entre de novo.'); return; }
+    if (!silencioso) { if (D) toast(t); else telaErro(t); }
+  }
+}
+async function trocarMes(alvo){
+  if (alvo === S.mes) return;
+  const ok = await confirmar({
+    titulo: `Mudar para ${nomeMes(alvo)}?`,
+    corpo: alvo === MES_ATUAL ? `<p>Você vai voltar para o mês atual.</p>`
+      : S.modo === 'gl' ? `<p>Você vai ver os lançamentos de ${nomeMes(alvo)}. Dá para lançar os dias que faltaram e corrigir valores.</p>`
+      : `<div class="alerta warn">Você vai sair de ${nomeMes(S.mes)} e ver o resumo de ${nomeMes(alvo)}.</div><p>As lojas continuam lançando em ${nomeMesC(MES_ATUAL)}. Nada muda para elas.</p>`,
+    sim: `Sim, ver ${nomeMesC(alvo)}`, nao: `Ficar em ${nomeMesC(S.mes)}`
+  });
+  if (!ok) return;
+  S.mes = alvo; if (S.modo !== 'gl') S.gv = 'rede'; S.msg = ''; S.f = { data:'', valor:0 }; S.cotasMes = ''; S.cotasData = null;
+  view.innerHTML = `<div class="card carregando">Carregando ${nomeMes(alvo)}…</div>`;
+  await carregar();
+  window.scrollTo(0,0);
+}
+function copiarTexto(txt, msgOk){
+  const ok = () => toast(msgOk || 'Copiado.');
+  const fallback = () => {
+    const t = document.createElement('textarea'); t.value = txt; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select();
+    try { document.execCommand('copy') ? ok() : toast('Não consegui copiar. Segure o dedo no texto e copie.'); } catch(e){ toast('Não consegui copiar.'); }
+    t.remove();
+  };
+  try { navigator.clipboard.writeText(txt).then(ok, fallback); } catch(e){ fallback(); }
+}
+function msgLoja(l){
+  return `Aplicativo de vendas – ${l.nome}\n1) Abra este link no Chrome: ${LINK_EMP()}\n2) Toque em "Instalar aplicativo"\n3) Toque em "Sou loja", escolha ${l.nome} e digite a senha ${l.pin}`;
+}
+function sairLoja(){
+  try { localStorage.removeItem('cota_loja'); } catch(_){}
+  S.token = ''; D = null; S.modo = 'inicio'; S.msg = ''; S.f = { data:'', valor:0 };
+  if (location.search) history.replaceState(null, '', BASE);
+  render();
+}
+async function carregarLista(){
+  S.lista = null; S.modo = 'escolher'; render();
+  try { S.lista = await call('apiListaLojas'); } catch(e){ toast(msgErro(e)[1]); S.lista = []; }
+  render();
+}
+document.addEventListener('click', async e => {
+  const gv = e.target.closest('[data-gv]');
+  if (gv) { const v = gv.dataset.gv; S.gv = (v === 'rede' || v === 'cotas' || v === 'ajustes') ? v : +v; S.msg = ''; S.cotasMes = ''; S.cotasData = null; S.editAberto = false; S.f = { data:'', valor:0 }; usar(D); render(); window.scrollTo(0,0); return; }
+  const a = e.target.closest('[data-a]');
+  if (a) {
+    const k = a.dataset.a;
+    if (k === 'sair') { try { await call('apiDonoSair'); } catch(_){} S.gerOk = false; S.senha = ''; S.mes = ''; S.gv = 'rede'; S.erroSenha = ''; D = null; S.modo = 'inicio'; render(); }
+    if (k === 'corrigir') {
+      const l = S.modo === 'loja' ? D.lojas[0] : lojaById(S.gv), d = S.f.data, fech = a.dataset.v === 'fechamento';
+      S.f = { data: d, etapa: a.dataset.v, valor: (fech ? l.vendas[d] : (l.parcial || {})[d]) || 0, atend: fech ? ((l.atend || {})[d] ?? '') : '', qtd: fech ? ((l.qtd || {})[d] ?? '') : '' };
+      S.msg = ''; render(); const i = document.getElementById('f-valor'); if (i) i.focus(); return;
+    }
+    if (k === 'vend-abrir') {
+      const l = S.modo === 'loja' ? D.lojas[0] : lojaById(S.gv), x = vendDia(l, S.f.data)[+a.dataset.vid];
+      S.vsel = +a.dataset.vid; S.f = { data: S.f.data, etapa: S.f.etapa, valor: x ? x.v : 0, atend: x ? x.a : '', qtd: x ? x.q : '' }; S.msg = '';
+      render(); const i = document.getElementById('f-valor'); if (i) { i.focus(); i.dataset.novo = x ? '1' : ''; } return;
+    }
+    if (k === 'vend-fechar') { S.vsel = null; S.f = { data: S.f.data, etapa: S.f.etapa, valor: 0 }; render(); return; }
+    if (k === 'vend-ren') { S.vedit = +a.dataset.vid; render(); const i = document.getElementById('vnome'); if (i) { i.focus(); i.select(); } return; }
+    if (k === 'vend-ren-cancel') { S.vedit = null; render(); return; }
+    if (k === 'vend-tirar' || k === 'vend-volta') {
+      const l = lojaById(+a.dataset.loja), v = vendLista(l).find(x => x.id === +a.dataset.vid); if (!v) return;
+      if (k === 'vend-tirar' && !(await confirmar({ titulo: `Tirar ${esc(v.nome)} da equipe?`, corpo: `<p>${esc(v.nome)} sai da lista de lançamento da ${esc(l.nome)}. As vendas que já lançou continuam somadas na loja e no histórico.</p><p class="muted">Dá para trazer de volta depois, em "Fora da equipe".</p>`, sim: 'Sim, tirar', perigo: true }))) return;
+      try {
+        if (k === 'vend-volta') usar(await callEquipe(l, 'ativar', v.id, ''));
+        else { try { usar(await callEquipe(l, 'excluir', v.id, '')); } catch(er) { if (msgErro(er)[0] !== 'VEND_COM_VENDAS') throw er; usar(await callEquipe(l, 'desativar', v.id, '')); } }
+        render(); toast(k === 'vend-volta' ? `${v.nome} voltou para a equipe.` : `${v.nome} saiu da equipe.`);
+      } catch(er) { toast(msgErro(er)[1]); }
+      return;
+    }
+    if (k === 'cancelar-correcao') { S.f = { data: S.f.data, valor: 0 }; S.msg = ''; render(); return; }
+    if (k === 'so-fechamento') { S.f = { data: S.f.data, etapa: 'fechamento', valor: 0 }; render(); return; }
+    if (k === 'trocar-dia') { S.trocaDia = true; render(); const i = document.getElementById('f-data'); if (i) i.focus(); return; }
+    if (k === 'ir-loja') { S.alvo = 'loja'; await carregarLista(); }
+    if (k === 'ir-gl' && !EMPRESA.gerenteLoja) { toast(ERROS.PLANO_GERENTE); return; }
+    if (k === 'ir-gl') { const sv = store.get('cota_gl'); if (sv) { S.glToken = sv; S.modo = 'gl'; D = null; S.mes = ''; view.innerHTML = '<div class="card carregando">Carregando…</div>'; carregar(); } else { S.alvo = 'gl'; await carregarLista(); } }
+    if (k === 'sair-gl') { if (await confirmar({ titulo:'Sair do acesso de gerente?', corpo:'<p>Para entrar de novo, vai precisar da senha de 6 números do gerente.</p>', sim:'Sim, sair' })) sairGl(); }
+    if (k === 'pend') { S.f = { data: a.dataset.dia, valor: 0 }; S.msg = ''; S.editAberto = true; if (S.mes === MES_ATUAL) S.ref = a.dataset.dia; render(); const ed = document.getElementById('editar'); if (ed) ed.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }
+    if (k === 'salvar-gl' || k === 'gerar-gl') {
+      const l = lojaById(+a.dataset.id);
+      const nova = k === 'salvar-gl' ? (document.getElementById('gl-' + l.id).value || '').replace(/\D/g,'') : '';
+      if (k === 'salvar-gl' && nova.length !== 6) { toast(ERROS.SENHA_GL_FORMATO); return; }
+      const ok = await confirmar({ titulo: 'Trocar a senha do gerente da ' + esc(l.nome) + '?', corpo: '<p>Quem estiver dentro com a senha antiga vai precisar entrar de novo com a nova.</p>', sim: 'Sim, trocar' });
+      if (ok) { try { usar(await call('apiGerSenhaGl', S.senha, l.id, nova, S.mes)); render(); toast('Senha do gerente da ' + l.nome + ': ' + lojaById(l.id).senhaGl); } catch(er){ toast(msgErro(er)[1]); } }
+    }
+    if (k === 'copiar-gl') { const l = lojaById(+a.dataset.id); copiarTexto(msgGl(l), 'Mensagem copiada. Mande só para o gerente da ' + l.nome + '.'); }
+    if (k === 'esc-loja') { const l = (S.lista || []).find(x => x.id === +a.dataset.id); S.lojaEsc = l; S.pinErro = ''; S.modo = S.alvo === 'gl' ? 'glpin' : 'pin'; render(); }
+    if (k === 'ir-ger') { S.modo = 'ger'; S.criando = false; S.erroSenha = ''; if (window.PL && window.PL.donoLogado()) { S.senha = 'dono'; view.innerHTML = '<div class="card carregando">Carregando…</div>'; carregar(); } else render(); }
+    if (k === 'ir-criar') { S.modo = 'ger'; S.criando = true; S.erroSenha = ''; render(); }
+    if (k === 'ir-entrar') { S.criando = false; S.erroSenha = ''; render(); }
+    if (k === 'esqueci') {
+      const em = (document.getElementById('email') || {}).value || '';
+      if (!em) { toast('Digite o seu e-mail primeiro.'); return; }
+      try { await call('apiEsqueciSenha', em.trim()); toast('Se houver conta com esse e-mail, chega um link para criar outra senha.'); } catch(er) { toast(msgErro(er)[1]); }
+    }
+    if (k === 'trocar-empresa') { EMPRESA = { slug: '', nome: '', gerenteLoja: false }; try { ['placar_emp','cota_loja','cota_gl'].forEach(x => localStorage.removeItem(x)); } catch(_){} render(); }
+    if (k === 'voltar-inicio') { S.modo = 'inicio'; render(); }
+    if (k === 'sair-loja') { if (await confirmar({ titulo:'Sair desta loja?', corpo:'<p>Para entrar de novo, vai precisar da senha de 4 números da loja.</p>', sim:'Sim, sair' })) sairLoja(); }
+    if (k === 'copiar-app') copiarTexto(LINK_EMP(), 'Link do app copiado.');
+    if (k === 'copiar-msg') { const l = lojaById(+a.dataset.id); copiarTexto(msgLoja(l), 'Mensagem copiada. Cole no WhatsApp da ' + l.nome + '.'); }
+    if (k === 'salvar-pin' || k === 'gerar-pin') {
+      const l = lojaById(+a.dataset.id);
+      const novo = k === 'salvar-pin' ? (document.getElementById('pin-' + l.id).value || '').replace(/\D/g,'') : '';
+      if (k === 'salvar-pin' && novo.length !== 4) { toast(ERROS.PIN_FORMATO); return; }
+      if (await confirmar({ titulo:`Trocar a senha da ${esc(l.nome)}?`, corpo:`<p>${novo ? `A senha nova será <b>${novo}</b>.` : 'O app vai criar uma senha nova aleatória.'} Os aparelhos que já estão na ${esc(l.nome)} vão precisar entrar de novo com a senha nova.</p>`, sim:'Sim, trocar a senha' })) {
+        try { usar(await call('apiGerSenhaLoja', S.senha, l.id, novo, S.mes)); render(); toast('Senha da ' + l.nome + ' trocada: ' + lojaById(l.id).pin); } catch(er){ toast(msgErro(er)[1]); }
+      }
+    }
+    if (k === 'atualizar') { a.disabled = true; await carregar(); toast('Atualizado'); }
+    if (k === 'desativar') {
+      const l = lojaById(+a.dataset.id);
+      if (await confirmar({ titulo:`Desativar ${esc(l.nome)}?`, corpo:`<p>A loja não consegue mais entrar no app e sai dos quadros e do e-mail diário. As vendas antigas continuam guardadas. Você pode reativar quando quiser.</p>`, sim:'Sim, desativar', perigo:true })) {
+        try { usar(await call('apiGerAtivar', S.senha, l.id, false, S.mes)); render(); toast(l.nome + ' desativada.'); } catch(er){ toast(msgErro(er)[1]); }
+      }
+    }
+    if (k === 'excluir-loja') {
+      const l = lojaById(+a.dataset.id);
+      const ok = await confirmar({
+        titulo: `Excluir ${esc(l.nome)}?`,
+        corpo: `<div class="alerta">Isso não pode ser desfeito. A ${esc(l.nome)} some do app junto com todas as vendas e cotas dela, inclusive dos meses anteriores. Ela não consegue mais entrar no app.</div>
+          <p class="muted">Se a ideia é só parar de usar a loja, prefira <b>Desativar</b>: ela some dos quadros, mas as vendas ficam guardadas e você pode reativar depois.</p>`,
+        sim: `Excluir ${esc(l.nome)} de vez`, nao: 'Cancelar', perigo: true, digitar: 'EXCLUIR'
+      });
+      if (ok) {
+        try { usar(await call('apiGerExcluirLoja', S.senha, l.id, S.mes)); S.cotasData = null; render(); toast(l.nome + ' foi excluída.'); } catch(er){ toast(msgErro(er)[1]); }
+      }
+    }
+    if (k === 'reativar') {
+      try { usar(await call('apiGerAtivar', S.senha, +a.dataset.id, true, S.mes)); render(); toast('Loja reativada. O link dela voltou a funcionar.'); } catch(er){ toast(msgErro(er)[1]); }
+    }
+    if (k === 'apagar-venda') {
+      const l = lojaById(+a.dataset.loja), dia = a.dataset.dia;
+      if (await confirmar({ titulo:`Apagar a venda de ${dataBR(dia)}?`, corpo:`<p>A venda de <b>${brl(l.vendas[dia])}</b> da <b>${esc(l.nome)}</b> em ${dataBR(dia)} será apagada. O dia volta a ficar sem lançamento.</p>`, sim:'Sim, apagar', nao:'Não, manter', perigo:true })) {
+        try { usar(await call('apiGerApagarVenda', S.senha, l.id, dia, S.mes)); S.f.valor = 0; S.msg = `Venda de ${dataBR(dia)} apagada.`; render(); } catch(er){ toast(msgErro(er)[1]); }
+      }
+    }
+    if (k === 'instalar' && promptInstalar) { const pr = promptInstalar; promptInstalar = null; pr.prompt(); try { await pr.userChoice; } catch(_){} render(); }
+    if (k === 'ja-instalei') { try { localStorage.setItem('cota_instalado','1'); } catch(_){} render(); }
+    if (k === 'recarregar') { view.innerHTML = '<div class="card carregando">Carregando…</div>'; carregar(); }
+    if (k === 'mes') await trocarMes(addMes(S.mes, +a.dataset.v));
+    if (k === 'mes-atual') await trocarMes(MES_ATUAL);
+    return;
+  }
+  const dd = e.target.closest('tr[data-dia]');
+  if (dd) {
+    const l = S.modo === 'loja' ? D.lojas[0] : lojaById(S.gv);
+    const d = dd.dataset.dia;
+    S.f = { data: d, valor: 0 }; S.msg = '';
+    if (GERX() && S.mes !== MES_ATUAL) S.editAberto = true;
+    if (GERX() && S.mes === MES_ATUAL) S.ref = dd.dataset.dia;
+    render(); window.scrollTo(0,0);
+  }
+});
+
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target;
+  if (f.id === 'form-venda') {
+    const l = S.modo === 'loja' ? D.lojas[0] : lojaById(+f.dataset.loja);
+    const tipo = f.dataset.tipo, fech = tipo === 'fechamento';
+    S.f.valor = S.f.valor || 0;   // zero é permitido (a loja pode não ter vendido nada); o app pede confirmação
+    const atend = fech ? parseInt(S.f.atend, 10) : null, qtd = fech ? parseInt(S.f.qtd, 10) : null;
+    if (fech && isNaN(atend)) { toast('Digite o número de atendimentos do dia.'); document.getElementById('f-atend').focus(); return; }
+    if (fech && isNaN(qtd)) { toast('Digite o número de vendas do dia.'); document.getElementById('f-qtd').focus(); return; }
+    if (!(await conferirVenda(l, S.f.data, S.f.valor, tipo, atend, qtd))) { const i = document.getElementById('f-valor'); if (i) i.focus(); return; }
+    const dia = S.f.data, valor = S.f.valor, era = fech ? l.vendas[dia] : (l.parcial || {})[dia];
+    const dados = { tipo, valor, atend, qtd };
+    S.ocupado = true; render();
+    try {
+      usar(S.modo === 'loja' ? await call('apiLojaLancar', S.token, dia, dados)
+        : S.modo === 'gl' ? await call('apiGlLancar', S.glToken, dia, dados, S.mes)
+        : await call('apiGerLancar', S.senha, l.id, dia, dados, S.mes));
+      S.f = { data: dia, valor: 0 };
+      const nome = fech ? 'Fechamento' : 'Parcial das 17h';
+      if (!fech && era == null) { S.msg = `Parcial lançada: ${brl(valor)}. Agora, no fim do dia, faça o fechamento.`; S.ocupado = false; render(); return; }
+      S.msg = era != null && era !== valor ? `${nome} de ${dataBR(dia)} trocado: ${brl(era)} → ${brl(valor)}.`
+        : `${nome} lançado: ${brl(valor)} em ${dataBR(dia)}${fech ? ` · ${atend} atendimentos · ${qtd} vendas` : ''}.`;
+    } catch(er) { toast(msgErro(er)[1]); }
+    S.ocupado = false; render();
+  }
+  if (f.id === 'form-vend') {
+    const l = S.modo === 'loja' ? D.lojas[0] : lojaById(+f.dataset.loja), vid = +f.dataset.vid, v = vendLista(l).find(x => x.id === vid);
+    const dia = S.f.data, valor = S.f.valor || 0, atend = parseInt(S.f.atend, 10), qtd = parseInt(S.f.qtd, 10), era = vendDia(l, dia)[vid];
+    if (isNaN(atend)) { toast('Digite os atendimentos de ' + v.nome + '.'); document.getElementById('f-atend').focus(); return; }
+    if (isNaN(qtd)) { toast('Digite as vendas de ' + v.nome + '.'); document.getElementById('f-qtd').focus(); return; }
+    const av = [];
+    if (qtd > atend) av.push(`Há mais vendas (${qtd}) do que atendimentos (${atend}).`);
+    if (valor === 0) av.push(`Valor zerado: confirme que ${esc(v.nome)} não vendeu nada em ${dataBR(dia)}.`);
+    const lista = av.map(x => `<div class="alerta warn">${x}</div>`).join('');
+    if (era && (era.v !== valor || era.a !== atend || era.q !== qtd)) {
+      if (!(await confirmar({ titulo: `Trocar a venda de ${esc(v.nome)} em ${dataBR(dia)}?`,
+        corpo: `<div class="troca"><div><small>Lançado</small><b>${brl(era.v)}</b><small>${era.a} atend. · ${era.q} vendas</small></div><span class="seta">${ic('seta')}</span><div><small>Novo</small><b>${brl(valor)}</b><small>${atend} atend. · ${qtd} vendas</small></div></div>${lista}`,
+        sim: 'Sim, trocar', nao: 'Não, manter' }))) return;
+    } else if (av.length && !(await confirmar({ titulo: 'Confira os números', corpo: lista + '<p>Está tudo certo?</p>', sim: 'Sim, está certo', nao: 'Corrigir' }))) return;
+    S.ocupado = true; render();
+    try {
+      usar(await callVend(l, vid, dia, { valor, atend, qtd }));
+      S.vsel = null; S.f = { data: dia, etapa: S.f.etapa, valor: 0 };
+      S.msg = era ? `Venda de ${v.nome} em ${dataBR(dia)} corrigida: ${brl(valor)}.` : `Venda de ${v.nome} lançada: ${brl(valor)} · ${atend} ${atend === 1 ? 'atendimento' : 'atendimentos'} · ${qtd} ${qtd === 1 ? 'venda' : 'vendas'}.`;
+    } catch(er) { toast(msgErro(er)[1]); }
+    S.ocupado = false; render(); return;
+  }
+  if (f.id === 'form-vadd' || f.id === 'form-vnome') {
+    const l = lojaById(+f.dataset.loja), add = f.id === 'form-vadd';
+    const nome = (document.getElementById(add ? 'vadd' : 'vnome').value || '').trim().replace(/\s+/g, ' ');
+    if (!nome) { toast('Digite o nome do vendedor.'); return; }
+    if (vendLista(l).some(v => v.nome.toLowerCase() === nome.toLowerCase() && v.id !== +f.dataset.vid)) { toast(ERROS.VEND_NOME_REPETIDO); return; }
+    try {
+      usar(await callEquipe(l, add ? 'add' : 'nome', add ? null : +f.dataset.vid, nome));
+      S.vedit = null; render(); toast(add ? `${nome} entrou na equipe da ${l.nome}.` : 'Nome trocado.');
+      if (add) { const i = document.getElementById('vadd'); if (i) i.focus(); }
+    } catch(er) { toast(msgErro(er)[1]); }
+    return;
+  }
+  if (f.id === 'form-gl') {
+    const sen = (document.getElementById('gl-senha').value || '').replace(/\D/g,''), lembrar = document.getElementById('gl-lembrar').checked;
+    if (sen.length !== 6) { S.pinErro = ERROS.SENHA_GL_FORMATO; render(); return; }
+    S.ocupado = true; S.pinErro = ''; render();
+    try {
+      const r = await call('apiGlEntrar', S.lojaEsc.id, sen);
+      store.set('cota_gl', r.token, lembrar);
+      S.glToken = r.token; S.modo = 'gl'; S.mes = ''; S.ocupado = false; D = null; S.f = { data:'', valor:0 }; S.editAberto = false;
+      view.innerHTML = '<div class="card carregando">Carregando…</div>';
+      await carregar(); return;
+    } catch(er) { S.pinErro = msgErro(er)[1]; }
+    S.ocupado = false; render();
+  }
+  if (f.id === 'form-pin') {
+    const pin = (document.getElementById('pin').value || '').replace(/\D/g,'');
+    if (pin.length !== 4) { S.pinErro = ERROS.PIN_FORMATO; render(); return; }
+    S.ocupado = true; S.pinErro = ''; render();
+    try {
+      const r = await call('apiLojaEntrar', S.lojaEsc.id, pin);
+      try { localStorage.setItem('cota_loja', r.token); } catch(_){}
+      S.token = r.token; S.modo = 'loja'; S.ocupado = false;
+      view.innerHTML = '<div class="card carregando">Carregando…</div>';
+      await carregar(); return;
+    } catch(er) { S.pinErro = msgErro(er)[1]; }
+    S.ocupado = false; render();
+  }
+  if (f.id === 'form-senha') {
+    const email = document.getElementById('email').value.trim(), senha = document.getElementById('senha').value;
+    if (!email || !senha) return;
+    S.ocupado = true; S.erroSenha = ''; render();
+    try { const r = await call('apiDonoEntrar', email, senha); EMPRESA.slug = r.slug; EMPRESA.nome = r.nome; S.senha = 'dono'; usar(await call('apiGer', 'dono', '')); S.gerOk = true; }
+    catch(er) { S.senha = ''; S.erroSenha = msgErro(er)[1]; }
+    S.ocupado = false; render(); return;
+  }
+  if (f.id === 'form-criar') {
+    const emp = document.getElementById('cr-emp').value.trim(), email = document.getElementById('cr-email').value.trim(), senha = document.getElementById('cr-senha').value;
+    S.ocupado = true; S.erroSenha = ''; render();
+    try {
+      const r = await call('apiCriarConta', emp, email, senha);
+      EMPRESA.slug = r.slug; EMPRESA.nome = r.nome; S.senha = 'dono'; S.criando = false;
+      usar(await call('apiGer', 'dono', '')); S.gerOk = true; S.gv = 'ajustes';
+      S.ocupado = false; render();
+      await confirmar({ titulo: 'Conta criada!', corpo: `<p>A <b>${esc(r.nome)}</b> já tem a Loja 1 cadastrada.</p><p>Em <b>Lojas e cotas</b> você muda o nome e coloca a cota. Em <b>Acesso</b> estão o link e a senha para mandar para a loja.</p>`, sim: 'Começar', nao: 'Fechar' });
+      return;
+    } catch(er) { S.erroSenha = msgErro(er)[1]; }
+    S.ocupado = false; render(); return;
+  }
+  if (f.id === 'form-empresa') {
+    const cod = (document.getElementById('emp-cod').value || '').trim().toLowerCase();
+    if (!cod) return;
+    S.erroEmp = '';
+    try { const i = await window.PL.usarEmpresa(cod); EMPRESA = { slug: cod, nome: i.nome, gerenteLoja: i.gerenteLoja }; try { localStorage.setItem('placar_emp', cod); } catch(_){} }
+    catch(er) { S.erroEmp = msgErro(er)[1]; }
+    render(); return;
+  }
+  if (f.id === 'form-cotas') {
+    const cm = S.cotasMes || S.mes;
+    const nomes = ATIVAS().map(l => document.getElementById('n-'+l.id).value.trim().toLowerCase()).filter(Boolean);
+    const rep = nomes.find((n, i) => nomes.indexOf(n) !== i);
+    if (rep) { toast('Duas lojas estão com o mesmo nome. Mude uma delas antes de salvar.'); return; }
+    const itens = ATIVAS().map(l => ({ id: l.id, nome: document.getElementById('n-'+l.id).value.trim(), cota: +document.getElementById('c-'+l.id).dataset.c }));
+    S.ocupado = true; render();
+    try {
+      await call('apiGerSalvar', S.senha, cm, itens);
+      usar(await call('apiGer', S.senha, S.mes));
+      S.cotasData = await call('apiGerCotas', S.senha, cm);
+      S.msg = `Nomes e cotas de ${nomeMesC(cm)} salvos. As lojas já veem os valores novos.`;
+    }
+    catch(er) { toast(msgErro(er)[1]); }
+    S.ocupado = false; render();
+  }
+  if (f.id === 'form-add-loja') {
+    const nome = document.getElementById('nl-nome').value.trim(), cota = +document.getElementById('nl-cota').dataset.c || 0;
+    if (!nome) { toast(ERROS.NOME_VAZIO); document.getElementById('nl-nome').focus(); return; }
+    if (D.lojas.some(l => l.nome.trim().toLowerCase() === nome.toLowerCase())) { toast('Já existe uma loja com esse nome. Escolha outro nome.'); document.getElementById('nl-nome').focus(); return; }
+    try {
+      await call('apiGerAddLoja', S.senha, nome, cota, S.cotasMes || S.mes);
+      usar(await call('apiGer', S.senha, S.mes)); S.cotasData = null; render();
+      toast(nome + ' adicionada. A senha dela está na aba Acesso.');
+    } catch(er){ toast(msgErro(er)[1]); }
+  }
+  if (f.id === 'form-senha-nova') {
+    const ns = document.getElementById('aj-senha').value;
+    if (ns.length < 6) { toast(ERROS.SENHA_CURTA6); return; }
+    try { await call('apiGerAjustes', S.senha, '', ns); document.getElementById('aj-senha').value = ''; toast('Senha trocada.'); } catch(er){ toast(msgErro(er)[1]); }
+    return;
+  }
+
+});
+// máscara de dinheiro: os dígitos entram pela direita (1 = 0,01; 1 e 0 = 0,10),
+// não importa onde o cursor esteja. Ao tocar num valor já preenchido, o primeiro número substitui o valor.
+const ehDinheiro = el => el && (el.id === 'f-valor' || (el.classList && el.classList.contains('mask')));
+const centsDe = el => el.id === 'f-valor' ? (S.f.valor || 0) : (+el.dataset.c || 0);
+function poeCents(el, c){
+  c = Math.max(0, Math.min(c, 99999999999));
+  el.value = brlN(c);
+  if (el.id === 'f-valor') { S.f.valor = c; const m = el.closest('.money'); if (m) m.classList.remove('err'); } else el.dataset.c = c;
+  try { el.setSelectionRange(el.value.length, el.value.length); } catch(_){}
+  const pv = document.getElementById('prev-parc'); if (pv) pv.textContent = '';
+}
+document.addEventListener('beforeinput', e => {
+  const el = e.target; if (!ehDinheiro(el)) return;
+  const t = e.inputType;
+  if (t === 'insertText' || t === 'insertReplacementText') {
+    e.preventDefault();
+    const dig = String(e.data || '').replace(/\D/g, ''); if (!dig) return;
+    const base = el.dataset.novo === '1' ? 0 : centsDe(el); el.dataset.novo = '';
+    poeCents(el, parseInt(String(base) + dig, 10));
+  } else if (t === 'deleteContentBackward' || t === 'deleteContentForward' || t === 'deleteWordBackward') {
+    e.preventDefault();
+    const novo = el.dataset.novo === '1'; el.dataset.novo = '';
+    poeCents(el, novo ? 0 : Math.floor(centsDe(el) / 10));
+  } else if (t === 'insertFromPaste' || t === 'insertFromDrop') {
+    e.preventDefault();
+    const txt = String(e.data || (e.dataTransfer && e.dataTransfer.getData('text')) || '');
+    const n = txt.replace(/[^\d,]/g, ''); const [i, d = ''] = n.split(',');
+    poeCents(el, parseInt((i || '0') + (d + '00').slice(0, 2), 10) || 0); el.dataset.novo = '';
+  }
+});
+// reserva: teclados que não avisam antes (alguns Android) — monta o valor pelos dígitos
+document.addEventListener('input', e => {
+  const el = e.target; if (!ehDinheiro(el)) return;
+  const d = el.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 11);
+  el.dataset.novo = '';
+  poeCents(el, d ? parseInt(d, 10) : 0);
+});
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.id === 'f-atend' || el.id === 'f-qtd') { const v = el.value.replace(/\D/g, '').slice(0, 5); el.value = v; S.f[el.id === 'f-atend' ? 'atend' : 'qtd'] = v; }
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.id === 'f-data') { if (!el.value) return; S.f = { data: el.value, valor: 0 }; S.msg = ''; if (GERX() && S.mes === MES_ATUAL) S.ref = el.value; render(); }
+  if (el.id === 'sel-loja') { if (!el.value) return; S.gv = +el.value; S.msg = ''; S.cotasMes = ''; S.cotasData = null; S.editAberto = false; S.f = { data:'', valor:0 }; usar(D); render(); window.scrollTo(0,0); return; }
+  if (el.id === 'cotas-mes') {
+    S.cotasMes = el.value; S.msg = '';
+    call('apiGerCotas', S.senha, el.value).then(r => { S.cotasData = r; render(); }).catch(er => toast(msgErro(er)[1]));
+    return;
+  }
+  if (el.id === 'g-data') { if (!el.value || !el.value.startsWith(MES_ATUAL) || el.value > HOJE) return; S.ref = el.value; render(); }
+});
+document.addEventListener('focusin', e => {
+  const el = e.target;
+  // ao tocar num valor já preenchido, ele fica todo selecionado: o primeiro número digitado substitui o valor
+  if (ehDinheiro(el)) { el.dataset.novo = centsDe(el) ? '1' : ''; setTimeout(() => { try { el.setSelectionRange(el.value.length, el.value.length); } catch(_){} }, 0); }
+  if (el.readOnly && el.id && el.id.indexOf('lk-') === 0) el.select();
+});
+document.addEventListener('click', e => { if (ehDinheiro(e.target)) { try { e.target.setSelectionRange(e.target.value.length, e.target.value.length); } catch(_){} } });
+document.addEventListener('toggle', e => { if (e.target && e.target.id === 'editar') S.editAberto = e.target.open; }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { const n = document.getElementById('dlg-nao'); if (n) n.click(); } });
+
+// atualização automática: gerência a cada 1 minuto, loja a cada 2 minutos (não interrompe quem está digitando)
+const ativo = () => (S.modo === 'loja' && S.token) || (S.modo === 'ger' && S.gerOk) || (S.modo === 'gl' && S.glToken);
+setInterval(() => { if (document.hidden || ocupadoDigitando()) return; if (ativo()) carregar(true); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ativo() && !ocupadoDigitando()) carregar(true); });
+
+/* início */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+async function ligar(){
+  const cfg = window.FIREBASE_CONFIG;
+  if (!cfg || !cfg.apiKey || !window.PLACAR_DB) return 'sem-config';
+  view.innerHTML = '<div class="card carregando">Carregando…</div>';
+  try { window.PL = await Promise.race([window.PLACAR_DB.iniciar(cfg), new Promise((_, n) => setTimeout(() => n(new Error('TEMPO')), 15000))]); return 'ok'; }
+  catch(e) { return 'falhou'; }
+}
+const estado = await ligar();
+if (estado !== 'ok') {
+  view.innerHTML = pagina(bandaEntrada('VendaLog', estado === 'sem-config' ? 'Falta configurar' : 'Sem conexão'), estado === 'sem-config'
+    ? `<div class="card lock"><h2>Falta ligar ao Firebase</h2><p>Preencha o arquivo <b>firebase-config.js</b> com os dados do projeto.</p></div>`
+    : `<div class="card lock"><h2>Sem conexão</h2><p>Confira a internet do aparelho e tente de novo.</p><button class="btn grande" type="button" onclick="location.reload()">Tentar de novo</button></div>`);
+} else {
+  if (EMPRESA.slug) {
+    try { const i = await window.PL.usarEmpresa(EMPRESA.slug); EMPRESA.nome = i.nome; EMPRESA.gerenteLoja = i.gerenteLoja; }
+    catch(e) { if (msgErro(e)[0] === 'EMPRESA_NAO_EXISTE') { EMPRESA.slug = ''; try { ['placar_emp','cota_loja','cota_gl'].forEach(x => localStorage.removeItem(x)); } catch(_){} if (S.modo === 'loja') S.modo = 'inicio'; } }
+  }
+  if (S.modo === 'loja' && EMPRESA.slug) carregar();
+  else if (S.modo === 'inicio' && EMPRESA.slug && store.get('cota_gl')) { S.glToken = store.get('cota_gl'); S.modo = 'gl'; carregar(); }
+  else if (window.PL.donoLogado() && (S.modo === 'ger' || S.modo === 'inicio')) { S.modo = 'ger'; S.senha = 'dono'; carregar(); }
+  else { if (S.modo === 'loja') S.modo = 'inicio'; render(); }
+}
+})();
+</script>
+
+</body>
+</html>

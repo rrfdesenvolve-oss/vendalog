@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VendaLog · painel do dono do produto</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0F5C3A">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+<script src="firebase-config.js"></script>
+<style>
+:root{--bg:#F2F5F0;--surface:#fff;--line:#DFE6DC;--ink:#14211A;--muted:#4B5C51;--brand:#0F5C3A;--brand-soft:#E1EFE6;--lance:#F2C230;--bad:#B3261E;
+  --font:'Archivo',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0C1410;--surface:#141F19;--line:#26362D;--ink:#E7F0EA;--muted:#A3B8AA;--brand:#5FC28E;--brand-soft:#173325;--bad:#FF8A80;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.45}
+header{background:#0F5C3A;color:#fff;padding:18px max(16px,env(safe-area-inset-left)) 18px}
+header .in{max-width:980px;margin:0 auto;display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+header b{font-weight:900;font-stretch:118%;font-size:22px}
+header small{display:block;opacity:.8}
+main{max-width:980px;margin:0 auto;padding:16px;display:grid;gap:12px}
+button,input,select{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--brand);color:#fff;font-weight:700;cursor:pointer}
+.btn.sec{background:var(--brand-soft);color:var(--ink)}
+.btn.lance{background:var(--lance);color:#1d1600}
+.btn:disabled{opacity:.6}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px}
+.busca{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.busca input{flex:1;min-width:200px;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--surface);font-size:16px}
+.emp h2{margin:0;font-size:19px;font-stretch:108%}
+.emp .meta{color:var(--muted);font-size:14px;margin:2px 0 12px;overflow-wrap:anywhere}
+.chip{display:inline-block;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:700;background:var(--brand-soft)}
+.chip.comp{background:var(--lance);color:#1d1600}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px 16px;margin-bottom:12px}
+.grade label{display:flex;gap:10px;align-items:center;min-height:44px}
+.grade input[type=checkbox]{width:22px;height:22px}
+.campo{display:grid;gap:4px}
+.campo span{font-size:14px;color:var(--muted)}
+.campo input,.campo select{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 10px;background:var(--surface);font-size:16px}
+.acoes{display:flex;gap:8px;flex-wrap:wrap}
+.vazio,.erro{color:var(--muted)}
+.erro{color:var(--bad);font-weight:600}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header><div class="in"><div><b>VendaLog</b><small>Painel do dono do produto: liberar planos</small></div><span id="quem"></span></div></header>
+<main id="app"><div class="card">Carregando…</div></main>
+<div id="toast" role="status"></div>
+<script type="module">
+const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+const ADMIN = 'rrfdesenvolve@gmail.com';
+const COMPLETO = { lojasMax: 30, vendedores: true, gerenteLoja: true, historico: true, emailDiario: true };
+const GRATIS = { lojasMax: 2, vendedores: false, gerenteLoja: false, historico: false, emailDiario: false };
+const app$ = document.getElementById('app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const toast = t => { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); };
+if (!window.FIREBASE_CONFIG) { app$.innerHTML = '<div class="card erro">Falta o firebase-config.js.</div>'; throw 0; }
+const [A, AU, FS] = await Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js'), import(SDK + 'firebase-firestore.js')]);
+const fb = A.initializeApp(window.FIREBASE_CONFIG), auth = AU.getAuth(fb), db = FS.getFirestore(fb);
+let EMPS = [], filtro = '';
+
+function entrar() {
+  app$.innerHTML = `<div class="card"><p>Entre com a conta Google <b>${ADMIN}</b>.</p><button class="btn" id="g">Entrar com Google</button></div>`;
+  document.getElementById('g').onclick = async () => { try { await AU.signInWithPopup(auth, new AU.GoogleAuthProvider()); } catch (e) { toast('Não foi possível entrar: ' + (e.code || e.message)); } };
+}
+async function carregar() {
+  app$.innerHTML = '<div class="card">Carregando empresas…</div>';
+  try {
+    const s = await FS.getDocs(FS.collection(db, 'empresas'));
+    EMPS = []; s.forEach(d => EMPS.push(Object.assign({ id: d.id }, d.data())));
+    EMPS.sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
+    desenhar();
+  } catch (e) { app$.innerHTML = `<div class="card erro">Sem permissão. Confira se as regras do Firestore foram publicadas e se você entrou com ${ADMIN}.</div>`; }
+}
+function desenhar() {
+  const lista = EMPS.filter(e => !filtro || (e.nome + ' ' + e.email + ' ' + e.slug).toLowerCase().includes(filtro));
+  app$.innerHTML = `<div class="card busca"><input id="busca" placeholder="Buscar empresa, e-mail ou código" value="${esc(filtro)}"><span>${EMPS.length} empresas</span><button class="btn sec" id="sair">Sair</button></div>` +
+    (lista.length ? lista.map(e => {
+      const r = Object.assign({}, GRATIS, e.recursos || {});
+      return `<section class="card emp" data-id="${e.id}">
+        <h2>${esc(e.nome)} <span class="chip ${e.plano === 'completo' ? 'comp' : ''}">${e.plano === 'completo' ? 'Completo' : 'Grátis'}</span></h2>
+        <p class="meta">${esc(e.email)} · código <b>${esc(e.slug)}</b>${e.validade ? ' · vale até ' + esc(e.validade.split('-').reverse().join('/')) : ''}</p>
+        <div class="grade">
+          <label class="campo"><span>Máximo de lojas</span><input type="number" min="1" max="500" name="lojasMax" value="${r.lojasMax}"></label>
+          <label class="campo"><span>Plano</span><select name="plano"><option value="gratis" ${e.plano !== 'completo' ? 'selected' : ''}>Grátis</option><option value="completo" ${e.plano === 'completo' ? 'selected' : ''}>Completo</option></select></label>
+          <label class="campo"><span>Pago até (opcional)</span><input type="date" name="validade" value="${esc(e.validade || '')}"></label>
+        </div>
+        <div class="grade">
+          <label><input type="checkbox" name="vendedores" ${r.vendedores ? 'checked' : ''}> Vendedores e conversão</label>
+          <label><input type="checkbox" name="gerenteLoja" ${r.gerenteLoja ? 'checked' : ''}> Gerente da loja</label>
+          <label><input type="checkbox" name="historico" ${r.historico ? 'checked' : ''}> Meses anteriores</label>
+          <label><input type="checkbox" name="emailDiario" ${r.emailDiario ? 'checked' : ''}> Resumo por e-mail</label>
+        </div>
+        <label class="campo" style="margin-bottom:12px"><span>Anotações (só você vê)</span><input name="obs" value="${esc(e.obs || '')}" placeholder="Ex.: pagou Pix em 05/12"></label>
+        <div class="acoes"><button class="btn" data-a="salvar">Salvar</button><button class="btn lance" data-a="completo">Liberar tudo</button><button class="btn sec" data-a="gratis">Voltar para Grátis</button></div>
+      </section>`;
+    }).join('') : '<div class="card vazio">Nenhuma empresa ainda. Elas aparecem aqui quando alguém cria conta no app.</div>');
+  const b = document.getElementById('busca');
+  b.oninput = () => { filtro = b.value.trim().toLowerCase(); const pos = b.selectionStart; desenhar(); const n = document.getElementById('busca'); n.focus(); n.setSelectionRange(pos, pos); };
+  document.getElementById('sair').onclick = () => AU.signOut(auth);
+}
+app$.addEventListener('click', async ev => {
+  const bt = ev.target.closest('[data-a]'); if (!bt) return;
+  const sec = bt.closest('.emp'), id = sec.dataset.id, e = EMPS.find(x => x.id === id);
+  const v = n => sec.querySelector(`[name="${n}"]`);
+  let recursos, plano;
+  if (bt.dataset.a === 'completo') { recursos = Object.assign({}, COMPLETO, { lojasMax: Math.max(COMPLETO.lojasMax, +v('lojasMax').value || 0) }); plano = 'completo'; }
+  else if (bt.dataset.a === 'gratis') { if (!confirm('Voltar ' + e.nome + ' para o plano Grátis? Os dados continuam guardados.')) return; recursos = Object.assign({}, GRATIS); plano = 'gratis'; }
+  else {
+    recursos = { lojasMax: Math.max(1, Math.round(+v('lojasMax').value || 2)), vendedores: v('vendedores').checked, gerenteLoja: v('gerenteLoja').checked, historico: v('historico').checked, emailDiario: v('emailDiario').checked };
+    plano = v('plano').value;
+  }
+  bt.disabled = true;
+  try {
+    const dados = { recursos, plano, validade: v('validade').value || '', obs: v('obs').value.trim(), alterado: FS.serverTimestamp() };
+    await FS.updateDoc(FS.doc(db, 'empresas', id), dados);
+    // o nome e a liberação do gerente da loja ficam visíveis para as lojas
+    await FS.setDoc(FS.doc(db, 'empresas', id, 'publico', 'info'), { nome: e.nome, gerenteLoja: !!recursos.gerenteLoja });
+    Object.assign(e, dados); desenhar(); toast('Salvo: ' + e.nome + '. O app da empresa atualiza sozinho.');
+  } catch (er) { bt.disabled = false; toast('Não salvou: ' + (er.code || er.message)); }
+});
+AU.onAuthStateChanged(auth, u => {
+  document.getElementById('quem').textContent = u && !u.isAnonymous ? u.email : '';
+  if (!u || u.isAnonymous) return entrar();
+  if (u.email !== ADMIN) { app$.innerHTML = `<div class="card erro">Esta conta (${esc(u.email)}) não é a do dono do produto.</div><div class="card"><button class="btn sec" id="s2">Sair</button></div>`; document.getElementById('s2').onclick = () => AU.signOut(auth); return; }
+  carregar();
+});
+</script>
+</body>
+</html>
